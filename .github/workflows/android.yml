@@ -137,6 +137,7 @@ jobs:
 
           cd build
           cordova platform add "android@${CORDOVA_ANDROID}"
+          cordova plugin add ../plugins/fairmix-store --nosave
           cordova clean android
 
       # Die config.xml erklärt nur die Absicht. Was Gradle wirklich baut, steht

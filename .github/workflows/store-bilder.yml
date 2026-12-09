@@ -1,4 +1,4 @@
-name: Store-Bilder (Play, Lite)
+name: Store-Bilder (iOS und Play Lite)
 
 # Nur von Hand: die Bilder aendern sich selten, und jeder Lauf laedt einen
 # vollstaendigen Chromium herunter. Starten unter Actions ueber den Knopf
@@ -40,6 +40,16 @@ jobs:
           set -e
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+
+      - name: iOS-Bilder erzeugen (Pro und Sport)
+        run: node store-bilder.js
+
+      - name: iOS-Bilder hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: FairMix-ios-store-bilder
+          path: store-bilder/
+          if-no-files-found: error
 
       - name: Bilder erzeugen
         working-directory: lite

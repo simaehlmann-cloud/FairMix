@@ -5,9 +5,8 @@ name: Build FairMix (iOS)
 # und andere Geheimnisse. In einer gemeinsamen Datei waeren beide Haelften
 # staendig mit "if: runner.os == ..." durchsetzt.
 #
-# Es gibt nur die Pro-Fassung. Eine Lite-Variante im App Store waere nach
-# Apples Richtlinie 4.3 (doppelte Apps) angreifbar; Apple erwartet dort
-# stattdessen eine App mit In-App-Kauf.
+# Eine iOS-App mit dynamischer Basis-/Pro-Freischaltung über StoreKit.
+# Android-Kaufversion und bestehender Android-Lite-Eintrag bleiben getrennt.
 
 on:
   push:
@@ -40,13 +39,13 @@ jobs:
     # Festgepinnt, nicht macos-latest: GitHub schiebt "latest" ohne Vorwarnung
     # auf eine neue Xcode-Fassung weiter. Ein Build, der gestern lief, faellt
     # dann heute durch, ohne dass sich am Repo etwas geaendert hat.
-    runs-on: macos-26
+    runs-on: xcode-27
 
     env:
       APP_ID: de.fairmix.app
       APP_NAME: FairMix
       CORDOVA_CLI: '13.0.0'
-      CORDOVA_IOS: '8.1.1'
+      CORDOVA_IOS: '8.2.0'
 
     steps:
       - name: Repository auschecken
@@ -65,10 +64,11 @@ jobs:
         run: |
           set -e
           ls /Applications | grep -i '^Xcode' || true
-          APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$APP" ] || { echo "Kein Xcode 26 auf diesem Laeufer gefunden."; exit 1; }
+          APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$APP" ] || { echo "Kein Xcode 27 auf diesem Laeufer gefunden."; exit 1; }
           sudo xcode-select -switch "$APP"
           xcodebuild -version
+          xcodebuild -version | grep -q "^Xcode 27\."
 
       - name: Icons und Startbild erzeugen
         run: |
@@ -97,8 +97,12 @@ jobs:
           grep -o 'id="[^"]*"' build/config.xml | head -1
           grep -o '<name>[^<]*</name>' build/config.xml | head -1
 
+          # Only iOS receives the freemium runtime switch.
+          sed -i '' 's/^const IOS_FREEMIUM = false;$/const IOS_FREEMIUM = true;/' build/www/index.html
+          grep -q '^const IOS_FREEMIUM = true;$' build/www/index.html
           cd build
           cordova platform add "ios@${CORDOVA_IOS}"
+          cordova plugin add ../plugins/fairmix-store --nosave
 
       # Die config.xml erklaert nur die Absicht. Was Xcode wirklich baut, steht
       # in der erzeugten Info.plist – und genau daran scheitert der Upload,
