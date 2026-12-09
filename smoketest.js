@@ -3696,8 +3696,9 @@ checkLite('Tippen auf eine gesperrte Zeile öffnet den Hinweis und ändert nicht
 });
 
 checkLite('Der Hinweis nennt jede gesperrte Funktion und führt zum Store', () => {
-  assert($('liteFeatureNames').children.length === g('LITE_LOCKED').length,
+  assert($('liteFeatureNames').children.length === g('LITE_LOCKED').length + 1,
          'Aufzählung unvollständig: ' + $('liteFeatureNames').children.length);
+  assert($('liteFeatureNames').children.some(n=>n.textContent===g("t('sportProFeatures')")), 'Sportfunktionen fehlen im Pro-Hinweis');
   const url = g('PRO_STORE_URL');
   assert(/^https:\/\/play\.google\.com\/store\/apps\/details\?id=/.test(url), 'Store-Adresse: ' + url);
 });
@@ -3877,6 +3878,81 @@ checkIOS('Kauf, Abbruch, ausstehender Kauf, Wiederherstellen',()=>{
 checkIOS('Verspäteter Status darf erfolgreichen Kauf nicht überschreiben',()=>{
   let callbacks=[];ctx.cordova={exec:(ok,fail,service,action)=>callbacks.push({ok,fail,action})};
   try{g('refreshEntitlement')({pro:false});g('requestStoreStatus')();g('buyPro')();callbacks[1].ok({pro:true,outcome:'verified'});callbacks[0].ok({pro:false,outcome:'none'});assert(!g('isBasic()'),'Race hat Pro gesperrt');}finally{delete ctx.cordova;}
+});
+
+/* ================= FairMix 2.1: Sport ================= */
+function sportFixture(){
+  g("appProfile='sport';originalNames=['A','B','C','D','E','F','G','H'];presentNames=[...originalNames];absentNames=[];groups={};teams=[];teamNames=[];jigsaw=null;resetSportData();pairHistory={};pairRules={together:[],apart:[]};fixedPersons=[];levels={};levelMode='off';features.roles=false;features.fixed=false;features.rules=false;features.levels=false;features.partners=false;undoStack=[];");
+  $('teamCount').value='2';$('teamSize').value='';
+}
+check('2.1: Torhüter fair verteilt, zuerst angezeigt, nur Anwesende',()=>{
+  sportFixture();g("positions.A='posGK';positions.B='posGK';absentNames=['H'];presentNames=rosterNames();");
+  for(let i=0;i<80;i++){
+    g('generateTeams()');assert(g('teams.every(tm=>tm.filter(m=>positionOf(m.name)==="posGK").length===1 && positionOf(tm[0].name)==="posGK")'),'Torhüter nicht verteilt');
+    assert(g('teams.flat().length===7&&!teams.flat().some(m=>m.name==="H")'),'Anwesenheit verletzt');
+    assert(g('Math.abs(teams[0].length-teams[1].length)<=1'),'Größen ungleich');
+  }
+});
+check('2.1: Positionsoptimierung respektiert Sperren, Regeln, Stufen',()=>{
+  sportFixture();g("positions.A='posGK';positions.B='posGK';positions.C='posDEF';positions.D='posDEF';levels={A:1,B:1,C:1,D:1,E:1,F:1,G:1,H:1};");
+  g("var testTeams=[['A','B','C','D'],['E','F','G','H']];balancePositions(testTeams,n=>n==='A',(n,tm)=>n==='B'&&tm.includes('E')||n==='E'&&tm.includes('B'),true);");
+  assert(g('testTeams[0].includes("A")'),'Fixierung verletzt');assert(g('!testTeams.some(tm=>tm.includes("B")&&tm.includes("E"))'),'Trennregel verletzt');
+  assert(g('testTeams.every(tm=>tm.length===4)'),'Größe verletzt');
+  assert(g('testTeams.every(tm=>tm.filter(n=>positionOf(n)==="posGK").length===1)'),'Tor nicht ausgeglichen');
+  g("levels={A:1,B:1,C:1,D:1,E:2,F:2,G:2,H:2};testTeams=[['A','B','C','D'],['E','F','G','H']];");
+  assert(g('balancePositions(testTeams,()=>false,()=>false,true)'),'Konflikt nicht gemeldet');assert(g('testTeams[0].join(",")==="A,B,C,D"'),'Stufenmischung verletzt');
+});
+check('2.1: Individuelle Farbe, Bezeichnung, Undo und Neustart',()=>{
+  sportFixture();g('generateTeams()');g('setTeamColor')("auto",0,"#202020");assert(g('teamColor("auto",0)')==='#202020','Farbe fehlt');assert(g('teamLabel(0)')==='Team Schwarz','Name passt nicht');
+  g('saveState()');g('teamColors={manual:{},auto:{}};loadState()');assert(g('teamColor("auto",0)')==='#202020','Farbe nicht gespeichert');g('performUndo()');assert(g('teamColor("auto",0)')==='#2878d0','Farb-Undo fehlt');
+  g("setTeamColor('auto',0,'#202020');generateTeams()");assert(g('teamColor("auto",0)')==='#202020','Farbe bei erneuter Einteilung verloren');
+  g("groups={Alpha:[{name:'A',roleId:null}]};setTeamColor('manual','Alpha','#d34d4d');");assert(g('teamColor("manual","Alpha")')==='#d34d4d','Manuelle Farbe fehlt');
+});
+check('2.1: Historie erst nach Bestätigung, keine Doppelzählung durch Reihenfolge',()=>{
+  sportFixture();g('features.partners=true;generateTeams()');assert(g('pairHistoryCount()')===0,'Vorschlag fälschlich gezählt');
+  g('recordUsedLineup("auto")');const before=JSON.stringify(g('pairHistory'));assert(g('pairHistoryCount()')>0,'Historie fehlt');
+  g('recordUsedLineup("auto")');assert(JSON.stringify(g('pairHistory'))===before,'Doppelt erfasst');
+  g('teams[0].reverse();recordUsedLineup("auto")');assert(JSON.stringify(g('pairHistory'))===before,'Sortierung doppelt gezählt');
+  g('performUndo()');assert(g('pairHistoryCount()')===0,'Historien-Undo fehlt');
+  g('appProfile="school";generateTeams()');assert(g('pairHistoryCount()')>0,'Schulhistorie verändert');
+});
+check('2.1: Aufstellung speichern, Kader wechseln, abwesend laden, Backup',()=>{
+  sportFixture();g("positions.A='posGK';generateTeams();setTeamColor('auto',0,'#202020');");
+  assert(g('storeLineup("auto","Test 1")'),'Speicherung fehlgeschlagen');assert(!g('storeLineup("auto","Test 1")'),'Unbestätigtes Überschreiben');
+  g('persistClass("Sport21");resetSportData();');assert(g('applyClassEntry("Sport21",false)'),'Kader laden fehlgeschlagen');
+  assert(g('positionOf("A")')==='posGK'&&g('savedLineups.length')===1,'Kaderdaten verloren');
+  const first=g('savedLineups[0].cards[0].members[0].name');g('markAbsent')(first);assert(g('restoreLineup("auto","Test 1")'),'Aufstellung nicht geladen');
+  assert(!g('teams.flat().map(m=>m.name)').includes(first),'Abwesender geladen');assert(g('teamColor("auto",0)')==='#202020','Farbe beim Laden verloren');
+  const data=g('backupPayload()');g('resetSportData()');assert(g('importDataFromObject')(data),'Backup nicht importiert');assert(g('savedLineups.length')===1&&g('positionOf("A")')==='posGK','Backup-Daten fehlen');
+  g('deleteSingleName')(first);assert(!g('savedLineups[0].cards.flatMap(c=>c.members.map(m=>m.name))').includes(first),'Gelöschter Name in Aufstellung');
+});
+check('2.1: Nachzügler ohne Regelverletzung, keine Duplikate, Undo',()=>{
+  sportFixture();g("absentNames=['G','H'];presentNames=rosterNames();features.rules=true;pairRules={together:[['A','G']],apart:[['A','H']]};generateTeams();markPresent('G');markPresent('H');assignLatePlayers();");
+  assert(g('teams.flat().length===8&&new Set(teams.flat().map(m=>m.name)).size===8'),'Fehlende oder doppelte Spieler');
+  assert(g('teams.some(tm=>tm.some(m=>m.name==="A")&&tm.some(m=>m.name==="G"))'),'Zusammen-Regel verletzt');
+  assert(!g('teams.some(tm=>tm.some(m=>m.name==="A")&&tm.some(m=>m.name==="H"))'),'Getrennt-Regel verletzt');
+  g('assignLatePlayers()');assert(g('teams.flat().length')===8,'Doppelte Zuordnung');g('performUndo()');assert(g('teams.flat().length')===6,'Undo fehlt');
+});
+check('2.1: Rolle nachträglich bearbeiten, Rückgängig',()=>{
+  sportFixture();g("features.roles=true;activeRoleIds=['r1','r2'];generateTeams();");const before=g('teams[0][0].roleId');g('changeAutoRole')(0,0,'none');assert(g('teams[0][0].roleId')===null,'Rollenänderung fehlt');g('performUndo()');assert(g('teams[0][0].roleId')===before,'Rollen-Undo fehlt');
+});
+check('2.1: Intervalltimer Arbeit/Pause/Runden, verspätete Ticks, Reset',()=>{
+  sportFixture();g('intervalMode=false;toggleIntervalMode()');$('intervalWork').value='10';$('intervalRest').value='5';$('intervalRounds').value='3';g('applyIntervalSettings()');assert(g('timerLeft')===10,'Startdauer');g('startTimer()');
+  g('timerDeadline=Date.now()-1;tickTimer()');assert(g('intervalPhase')==='rest'&&g('timerLeft')===5,'Pausenphase');
+  g('timerDeadline=Date.now()-1;tickTimer()');assert(g('intervalPhase')==='work'&&g('intervalRound')===2,'Zweite Runde');
+  g('timerDeadline=Date.now()-21000;tickTimer()');assert(!g('timerRunning')&&g('timerLeft')===0,'Verspäteter Tick überspringt Ende nicht');
+  g('resetTimer()');assert(g('intervalRound')===1&&g('timerLeft')===10,'Reset');
+  $('intervalRest').value='0';g('applyIntervalSettings()');g('startTimer();timerDeadline=Date.now()-1;tickTimer()');assert(g('intervalRound')===2&&g('intervalPhase')==='work','Null Pause falsch');g('pauseTimer();toggleIntervalMode()');assert(!g('intervalMode')&&!g('timerRunning'),'Moduswechsel falsch');
+  assert(g('cleanInterval({work:0,rest:0,rounds:1})')===null,'Ungültige Zeit akzeptiert');
+});
+check('2.1: Alte Daten ohne neue Felder werden migriert',()=>{
+  sportFixture();g('saveState()');let state=JSON.parse(store.fairmix_full_state);['positions','teamColors','savedLineups','recordedLineup','intervalSettings'].forEach(k=>delete state[k]);store.fairmix_full_state=JSON.stringify(state);g('loadState()');assert(g('originalNames.length')===8&&g('savedLineups.length')===0&&g('intervalSettings.work')===45,'Migration falsch');
+});
+checkLite('2.1: Basis-Pro-Funktionen nicht erreichbar, Grundfunktionen erhalten',()=>{
+  sportFixture();g('generateTeams()');g('setPosition("A","posGK");setTeamColor("auto",0,"#202020");toggleIntervalMode()');assert(g('positionOf("A")')===''&&g('teamColor("auto",0)')==='#2878d0'&&!g('intervalMode'),'Pro-Sperre fehlt');assert(!g('storeLineup("auto","Test")'),'Basis speichert Pro-Aufstellung');assert(g('teams.flat().length')===8,'Grundfunktion verloren');
+});
+checkIOS('2.1: Pro-Sportfunktionen nach Kauf, nach Entzug keine neuen Pro-Daten',()=>{
+  sportFixture();g('refreshEntitlement({pro:false});generateTeams();setPosition("A","posGK")');assert(g('positionOf("A")')==='','Basis gesperrt?');g('refreshEntitlement({pro:true,outcome:"verified"});setPosition("A","posGK");setTeamColor("auto",0,"#202020");toggleIntervalMode()');assert(g('positionOf("A")')==='posGK'&&g('intervalMode'),'Pro nicht aktiv');g('refreshEntitlement({pro:false,outcome:"none"})');assert(!g('intervalMode')&&g('teamColor("auto",0)')==='#2878d0'&&g('positionOf("A")')==='posGK','Entzug: Daten oder Sperre falsch');
 });
 
 /* ================= Ausgabe ================= */

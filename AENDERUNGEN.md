@@ -1,3 +1,13 @@
+# FairMix 2.1.0 – Mannschaftssport (Build 20100)
+
+- Optionale Spielerpositionen und positionsbasierte Einteilung mit Priorität für Torhüter; bestehende Regeln, Sperren und Stufen bleiben vorrangig.
+- Individuelle Mannschaftsfarben, gespeicherte Aufstellungen (bis zu zehn je Kader), gezielte Nachzüglerzuordnung, abschließende Erfassung der verwendeten Einteilung in der Partnerhistorie, nachträgliche Rollenbearbeitung.
+- Intervalltimer mit Sekunden, Runden und Pausen; Präsentation und Export berücksichtigen Positionen und Farben.
+- Migration der bestehenden Daten und Pro-Sperren getestet. Native Kauf- und Bewertungsanbindung einschließlich Buildfix 01 unverändert.
+- Prüfbericht, Grenzen und TestFlight-Anleitung: TESTFLIGHT-2.1.md.
+
+---
+
 # FairMix 2.0.0 – TestFlight-Kandidat (Build 20000)
 
 - Personen innerhalb und zwischen Gruppen an gezielter Position verschieben, per Pfeil sortieren und direkt tauschen; Undo, Persistenz und Gruppenpuzzle berücksichtigt.

@@ -2,7 +2,7 @@
 
 Faire Gruppen und Teams für Schule, Sport und Freizeit. Android und iOS (Cordova) sowie PWA. Die Gruppeneinteilung funktioniert offline, ohne Konto, Werbung oder Tracking. Nur Kauf- und Bewertungsfunktionen nutzen die offiziellen Store-Dienste.
 
-**FairMix 2.0.0: Vor dem ersten TestFlight-Build unbedingt [TESTFLIGHT-2.0.md](TESTFLIGHT-2.0.md) lesen.**
+**FairMix 2.1.0: Siehe [TESTFLIGHT-2.1.md](TESTFLIGHT-2.1.md). Die Kaufmigration ist in [TESTFLIGHT-2.0.md](TESTFLIGHT-2.0.md) dokumentiert.**
 
 ## Dateistruktur
 
@@ -108,4 +108,4 @@ Lite öffnet den Store-Eintrag von Pro – vorher zeigt er ins Leere.
 
 ## Version
 
-2.0.0 (versionCode 20000)
+2.1.0 (versionCode 20100)
