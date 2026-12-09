@@ -370,7 +370,13 @@ function server() {
   const fehler = [];
 
   const geraete = NUR_PLAY ? [PLAY_GERAET] : GERAETE;
-  const motive  = NUR_PLAY ? PLAY_MOTIVE : MOTIVE;
+  // Store slots: balanced mix of sport and school. Pro screenshots show
+  // the real unlocked experience; label those features as Pro in metadata.
+  const sport = (m,n) => ({...m,datei:n+'-sport-'+m.datei,was:'Sport – '+m.was,sport:true});
+  const school = (m,n) => ({...m,datei:n+'-schule-'+m.datei});
+  const motive = NUR_PLAY
+    ? [...PLAY_MOTIVE,sport(PLAY_MOTIVE[4],7),sport(PLAY_MOTIVE[1],8)]
+    : [sport(MOTIVE[0],0),sport(MOTIVE[1],1),school(MOTIVE[1],2),sport(MOTIVE[7],3),school(MOTIVE[2],4),sport(MOTIVE[8],5),school(MOTIVE[3],6),sport(MOTIVE[9],7),school(MOTIVE[5],8),school(MOTIVE[6],9)];
 
   for (const g of geraete) {
     for (const sprache of SPRACHEN) {
@@ -409,8 +415,9 @@ function server() {
           await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
           await page.reload();
           await page.waitForFunction(() => typeof loadDemoClass === 'function');
-          await page.evaluate(s => {
-            setLanguage(s);
+          await page.evaluate(({language,sport}) => {
+            setLanguage(language);
+            chooseProfile(sport ? 'sport' : 'school');
             /* Rollen und Puzzle muessen eingeschaltet sein, sonst steigen
                chooseTeamMode('jigsaw') und die Rollenvergabe stumm aus. */
             /* In Lite bleiben die Zusatzfunktionen aus: sie sind dort
@@ -420,8 +427,9 @@ function server() {
               features.jigsaw = true; features.roles = true;
               features.rules = true; features.levels = true;
             }
+            if (sport) {features.roles=false;features.rules=false;}
             loadDemoClass();
-          }, sprache);
+          }, {language:sprache,sport:!!m.sport});
           await page.waitForTimeout(500);
 
           for (const schritt of m.schritte) {

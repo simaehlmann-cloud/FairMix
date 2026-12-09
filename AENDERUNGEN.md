@@ -1,3 +1,15 @@
+# FairMix 2.0.0 – TestFlight-Kandidat (Build 20000)
+
+- Personen innerhalb und zwischen Gruppen an gezielter Position verschieben, per Pfeil sortieren und direkt tauschen; Undo, Persistenz und Gruppenpuzzle berücksichtigt.
+- Profile Schule, Sport und Allgemein; Mannschaftsfarben, Kaderbeispiel, Anwesenheit, Gruppengröße, Textkopie, gespeicherte Sport-Aufstellungen.
+- iOS: nativer nicht verbrauchbarer In-App-Kauf mit StoreKit 2, Wiederherstellung und verifizierter Alt-Kauf-Erkennung. Android bleibt Kauf-App; bestehender Lite-Build unverändert getrennt.
+- Native Bewertungsanfragen mit lokalen Nutzungsgrenzen; dauerhafte Bewertungsfunktion.
+- Xcode 27, Cordova iOS 8.2.0, iOS 16 Mindestversion (bewusste Änderung für AppTransaction).
+- Neue Tests, rechtliche Hinweise und Store-Screenshot-Motive.
+- Status, notwendige echte Geräte- und Store-Prüfungen sowie Freigabesperren: siehe TESTFLIGHT-2.0.md.
+
+---
+
 # FairMix 1.23.4 – Umsatzsteuer-Identifikationsnummer im Impressum
 
 versionCode 12304, ios-CFBundleVersion 12304, Service-Worker-Cache `fairmix-1.23.4`.

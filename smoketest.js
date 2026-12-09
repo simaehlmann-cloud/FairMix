@@ -10,6 +10,7 @@ const { execFileSync } = require('child_process');
    Nur der Elternlauf gibt am Ende eine Zusammenfassung aus – sonst faende
    mutate.sh zwei widerspruechliche Ergebnisse in einer Ausgabe. */
 const LITE_RUN = process.env.FAIRMIX_LITE === '1';
+const IOS_RUN = process.env.FAIRMIX_IOS_TEST === '1';
 
 const rohHtml = fs.readFileSync('index.html', 'utf8');
 
@@ -18,6 +19,7 @@ const rohHtml = fs.readFileSync('index.html', 'utf8');
    Baum, in dem index.html bereits auf Lite steht. */
 const SCHALTER = /const IS_LITE = (?:true|false);/;
 let html = rohHtml.replace(SCHALTER, 'const IS_LITE = ' + (LITE_RUN ? 'true' : 'false') + ';');
+if(IOS_RUN) html=html.replace('const IOS_FREEMIUM = false;', 'const IOS_FREEMIUM = true;');
 if (!SCHALTER.test(rohHtml)) {
   console.log('  \u2717 Schalter IS_LITE nicht gefunden');
   if (LITE_RUN) console.log('##LITE 1 1');
@@ -222,8 +224,8 @@ const queue = [];
 /* check laeuft nur als Pro, checkLite nur als Lite. So bleiben die
    bestehenden Ablaeufe unveraendert und die Lite-Pruefungen sauber
    getrennt. */
-const check     = (label, fn) => { if (!LITE_RUN) queue.push([label, fn]); };
-const checkLite = (label, fn) => { if (LITE_RUN)  queue.push(['Lite: ' + label, fn]); };
+const check     = (label, fn) => { if (!LITE_RUN && !IOS_RUN) queue.push([label, fn]); };
+const checkLite = (label, fn) => { if (LITE_RUN && !IOS_RUN)  queue.push(['Lite: ' + label, fn]); };
 const flush = () => new Promise(r => setImmediate(r));
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const $ = id => documentStub.getElementById(id);
@@ -3778,6 +3780,105 @@ checkLite('Aufgaben beim Ziehen bleiben verschlossen, gespeicherte bleiben erhal
   assert(JSON.stringify(g('drawTasks')) === '["Tafeldienst"]', 'Lite hat gemerkte Aufgaben verworfen');
 });
 
+/* ================= FairMix 2.0 Regressionen ================= */
+const checkBoth=(label,fn)=>{if(!IOS_RUN)queue.push([label,fn]);};
+checkBoth('2.0: Einfügen innerhalb derselben Gruppe, Rolle und Undo',()=>{
+  g("undoStack=[]; groups={A:[{name:'A',roleId:'r1'},{name:'B',roleId:null},{name:'C',roleId:'r2'}],B:[{name:'D',roleId:null}]}; jigsaw=null;");
+  const move=g('moveMember');
+  assert(move({type:'manual',key:'A',index:0},'A',3).name==='A','Endposition');
+  assert(g('groups.A.map(m=>m.name).join(",")')==='B,C,A','falsche Reihenfolge');
+  assert(g('groups.A[2].roleId')==='r1','Rolle verloren');
+  assert(move({type:'manual',key:'A',index:2},'A',0),'Anfangsposition');
+  const before=g('undoStack.length');
+  assert(move({type:'manual',key:'A',index:0},'A',1)===null,'No-op nicht erkannt');
+  assert(g('undoStack.length')===before,'No-op auf Undo-Stapel');
+  g('performUndo')();assert(g('groups.A[2].name')==='A','Undo');
+  assert(move({type:'manual',key:'A',index:2},'B',0),'gruppenübergreifend');
+  assert(g('groups.B[0].name')==='A','Zielposition falsch');
+});
+checkBoth('2.0: Direkter Tausch hält Größen und Rollen',()=>{
+  g("undoStack=[];teams=[[{name:'A',roleId:'r1'},{name:'B',roleId:null}],[{name:'C',roleId:'r2'}]];jigsaw=null;");
+  assert(g('swapMembers')({type:'auto',key:0,index:0},{type:'auto',key:1,index:0}),'Tausch fehlgeschlagen');
+  assert(g('teams[0][0].name')==='C'&&g('teams[1][0].roleId')==='r1','Person/Rolle falsch');
+  assert(g('teams[0].length')===2&&g('teams[1].length')===1,'Größe geändert');
+  g('performUndo')();assert(g('teams[0][0].name')==='A','Undo fehlgeschlagen');
+});
+checkBoth('2.0: Reihenfolge übersteht Speicherung und Bild-/Präsentationsdaten',()=>{
+  g("teams=[[{name:'A',roleId:null},{name:'B',roleId:null}]];teamNames=[];jigsaw=null;");
+  g('moveMember')({type:'auto',key:0,index:1},0,0);
+  g('saveState')();g('teams=[]');g('loadState')();
+  assert(g('buildCards("auto")[0].members[0].name')==='B','Reihenfolge verloren');
+});
+checkBoth('2.0: Sportprofil berücksichtigt alle Anwesenden und Farben',()=>{
+  g("originalNames=['A','B','C','D'];presentNames=['C','D'];absentNames=[];groups={X:[{name:'A',roleId:null},{name:'B',roleId:null}]};teams=[];teamNames=[];jigsaw=null;features.roles=false;features.fixed=false;features.rules=false;features.levels=false;features.partners=false;");
+  g('chooseProfile')('sport');$('teamCount').value='2';$('teamSize').value='';g('generateTeams')();
+  assert(g('teams.flat().length')===4,'Anwesende aus manueller Gruppe fehlen');
+  assert(g('teamLabel(0)')==='Team Blau','Sportname fehlt');
+  assert(g('teamColor("auto",0)')==='#2878d0','Farbe fehlt');
+  g('chooseProfile')('school');assert(g('teamLabel(0)')==='Gruppe 1','Schulmodus verändert');
+});
+checkBoth('2.0: Beispielmannschaft und Anwesenheit bleiben konsistent',async()=>{
+  g("originalNames=[];presentNames=[];absentNames=[];groups={};teams=[];jigsaw=null;");g('chooseProfile')('sport');g('loadDemoClass')();
+  assert(g('originalNames.length')===20,'Beispielkader falsch');
+  g('setAttendance')(false);await flush();g('closeDialog')(true);await flush();
+  assert(g('absentNames.length')===20&&g('presentNames.length')===0,'Alle abwesend');
+  g('setAttendance')(true);assert(g('presentNames.length')===20&&g('absentNames.length')===0,'Alle anwesend');
+  g('chooseProfile')('school');
+});
+check('2.0: Kader speichert Profil und Aufstellung inklusive Reihenfolge',()=>{
+  g("appProfile='sport';originalNames=['A','B'];presentNames=['A','B'];absentNames=[];groups={};teams=[[{name:'B',roleId:null},{name:'A',roleId:null}]];teamNames=['Blau'];jigsaw=null;");
+  assert(g('persistClass')('Testkader20'),'Speichern');
+  g("appProfile='school';teams=[];teamNames=[];");g('applyClassEntry')('Testkader20',true);
+  assert(g('appProfile')==='sport'&&g('teams[0][0].name')==='B'&&g('teamNames[0]')==='Blau','Kaderzustand falsch');
+  g('chooseProfile')('school');
+});
+check('2.0: Nur Reihenfolge ändern beendet Gruppenpuzzle nicht',()=>{
+  g("jigsaw={topics:['A','B'],view:'home',home:[[{name:'P1',topic:0},{name:'P2',topic:1}]],expert:[[{name:'P1',topic:0}],[{name:'P2',topic:1}]]};features.jigsaw=true;applyJigsawView();");
+  g('moveMember')({type:'auto',key:0,index:1},0,0);
+  assert(g('jigsaw')!==null&&g('jigsaw.home[0][0].name')==='P2','Puzzle verloren');
+  g('switchJigsawView')('expert');g('switchJigsawView')('home');assert(g('teams[0][0].name')==='P2','Reihenfolge nach Ansichtswechsel verloren');
+});
+checkBoth('2.0: Bewertungsabfrage erst nach 7 Tagen, 5 Gruppen und 3 Tagen, dann Sperrfrist',()=>{
+  let calls=[];ctx.cordova={exec:(ok,fail,service,action)=>calls.push(action)};
+  try {
+    g("timerRunning=false;isAnimating=false;storeBusy=false;storeInteractionAt=0;closeDialog(false);closeLiteInfo();closeRoleModal();closeSwap();closePresentation();");
+    const now=Date.now();store.fairmix_review_v1=JSON.stringify({first:now-8*86400000,days:['1','2','3'],count:4,attempts:[]});
+    g('maybeReview')();assert(calls.length===0,'Zu früh');
+    g('trackReview')(true);g('maybeReview')();assert(calls.join(',')==='review','Keine Abfrage');
+    g('maybeReview')();assert(calls.length===1,'Sperrfrist fehlt');
+  }finally{delete ctx.cordova;delete store.fairmix_review_v1;}
+});
+const checkIOS=(label,fn)=>{if(IOS_RUN)queue.push(['iOS: '+label,fn]);};
+checkIOS('Basis sperrt Zusatzfunktionen, Export bleibt offen',()=>{
+  assert(g('IOS_FREEMIUM')&&!g('IS_LITE'),'Falscher Build');
+  assert(g('isBasic()')&&g('liteLocked("roles")')&&g('canExport()'),'Basis falsch');
+  assert(g('t("appTitle")')==='FairMix','Titel falsch');
+  g('openLiteInfo')();assert($('androidUpgrade').hidden&& !$('iosUpgrade').hidden,'Falscher Store');g('closeLiteInfo')();
+});
+checkIOS('Verifizierte Freischaltung erhält vorhandene Daten und Einstellungen',()=>{
+  g("originalNames=['A','B'];presentNames=['A','B'];features.roles=true;saveState();");
+  const before=JSON.stringify(g('originalNames'));g('refreshEntitlement')({pro:true,outcome:'verified'});
+  assert(!g('isBasic()')&&g('featureOn("roles")'),'Pro nicht aktiv');
+  assert(JSON.stringify(g('originalNames'))===before,'Namen verloren');
+  assert(g('t("appTitle")')==='FairMix Pro','Titel');
+  g('refreshEntitlement')({pro:false,outcome:'none'});assert(g('isBasic()')&&g('features.roles'),'Sperre hat Einstellungen gelöscht');
+});
+checkIOS('Kauf, Abbruch, ausstehender Kauf, Wiederherstellen',()=>{
+  let callbacks=[];ctx.cordova={exec:(ok,fail,service,action)=>callbacks.push({ok,fail,action})};
+  try{
+    g('buyPro')();assert(callbacks[0].action==='purchase','Kein Kauf');
+    g('buyPro')();assert(callbacks.length===1,'Doppelter Kauf');
+    callbacks[0].ok({pro:false,outcome:'cancelled'});assert(g('isBasic()'),'Abbruch schaltet frei');
+    g('buyPro')();callbacks[1].ok({pro:false,outcome:'pending'});assert(g('isBasic()'),'Pending schaltet frei');
+    g('restorePurchase')();assert(callbacks[2].action==='restore','Restore fehlt');
+    callbacks[2].ok({pro:true,outcome:'verified'});assert(!g('isBasic()'),'Restore ohne Pro');
+  }finally{delete ctx.cordova;}
+});
+checkIOS('Verspäteter Status darf erfolgreichen Kauf nicht überschreiben',()=>{
+  let callbacks=[];ctx.cordova={exec:(ok,fail,service,action)=>callbacks.push({ok,fail,action})};
+  try{g('refreshEntitlement')({pro:false});g('requestStoreStatus')();g('buyPro')();callbacks[1].ok({pro:true,outcome:'verified'});callbacks[0].ok({pro:false,outcome:'none'});assert(!g('isBasic()'),'Race hat Pro gesperrt');}finally{delete ctx.cordova;}
+});
+
 /* ================= Ausgabe ================= */
 (async () => {
 for (const [label, fn] of queue) {
@@ -3791,7 +3892,7 @@ results.forEach(([s, m]) => {
   else { failed++; console.log('  \u2717 ' + m); }
 });
 
-if (LITE_RUN) {
+if (LITE_RUN || IOS_RUN) {
   /* Kindlauf: nur Rohergebnis, die Zusammenfassung macht der Elternlauf. */
   console.log('##LITE ' + failed + ' ' + results.length);
   process.exit(failed ? 1 : 0);
@@ -3828,6 +3929,9 @@ function verarbeiteLite(ausgabe) {
   return zahl;
 }
 
+try {
+  gesamt += verarbeiteLite(execFileSync(process.execPath,[__filename],{env:{...process.env,FAIRMIX_LITE:'0',FAIRMIX_IOS_TEST:'1'},encoding:'utf8'}));
+} catch(e) {const out=(e.stdout||'')+(e.stderr||'');if(out.includes('##LITE'))gesamt+=verarbeiteLite(out);else{failed++;console.log('iOS-Testlauf abgestürzt: '+e.message);}}
 console.log('─'.repeat(61));
 console.log(failed ? failed + ' ABLAUF-FEHLER' : gesamt + ' Abläufe fehlerfrei');
 process.exit(failed ? 1 : 0);

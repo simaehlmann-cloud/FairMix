@@ -1,8 +1,8 @@
-# FairMix Pro
+# FairMix
 
-Faire Gruppenbildung und Zufallsauswahl für den Unterricht.
-Läuft als Android-App (Cordova) und als installierbare Web-App (PWA) – vollständig offline,
-ohne Konto, ohne Tracking, ohne externe Bibliotheken.
+Faire Gruppen und Teams für Schule, Sport und Freizeit. Android und iOS (Cordova) sowie PWA. Die Gruppeneinteilung funktioniert offline, ohne Konto, Werbung oder Tracking. Nur Kauf- und Bewertungsfunktionen nutzen die offiziellen Store-Dienste.
+
+**FairMix 2.0.0: Vor dem ersten TestFlight-Build unbedingt [TESTFLIGHT-2.0.md](TESTFLIGHT-2.0.md) lesen.**
 
 ## Dateistruktur
 
@@ -26,10 +26,15 @@ smoketest.js                   Ablauftest gegen eine DOM-Nachbildung
 
 ```bash
 node validate.js     # Syntax, i18n-Vollständigkeit, IDs, Handler, Manifest, config.xml
-node smoketest.js    # 38 Bedienabläufe inkl. Regel- und Funktionsschalter-Tests
+node smoketest.js    # Pro, Lite und simulierter iOS-Kaufstatus
+node stresstest.js   # 4.000 algorithmische Belastungsfälle
 ```
 
 ## Bauen
+
+Der iOS-Workflow nutzt Xcode 27, Cordova iOS 8.2.0 und das lokale Plugin `plugins/fairmix-store`. Der App-Store-Build aktiviert `IOS_FREEMIUM` ausschließlich im erzeugten iOS-Paket. Die Android-Builds bleiben unverändert im Kauf-/Lite-Modell.
+
+### Android
 
 Der Workflow läuft bei jedem Push auf `main`. Er erzeugt immer ein Debug-APK.
 Sobald die vier Secrets hinterlegt sind, kommt zusätzlich ein signiertes AAB dazu:
@@ -103,4 +108,4 @@ Lite öffnet den Store-Eintrag von Pro – vorher zeigt er ins Leere.
 
 ## Version
 
-1.23.4 (versionCode 12304)
+2.0.0 (versionCode 20000)

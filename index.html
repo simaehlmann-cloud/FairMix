@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: gap: content: filesystem:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob: content: filesystem:; connect-src 'self' blob: data: filesystem:; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title data-i18n="appTitle">FairMix Pro</title>
-<meta name="description" content="FairMix Pro – faire Gruppenbildung und Zufallsauswahl für den Unterricht. Läuft vollständig offline.">
+<meta name="description" content="FairMix – faire Gruppen und Teams für Schule, Sport und Freizeit. Gruppeneinteilung offline.">
 
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#003366" media="(prefers-color-scheme: light)">
@@ -666,6 +666,13 @@ body.dark-mode .text-link { color: var(--border-color); }
   .nav, .top-controls, .toast, .btn, .start-btn, .present-controls, #fairmixBar { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+.member-insert-before { box-shadow: inset 0 3px 0 #3088dc; }
+.member-insert-after { box-shadow: inset 0 -3px 0 #3088dc; }
+.member-order { background: transparent; color: inherit; border: 1px solid var(--border-color); border-radius: 6px; min-width: 32px; min-height: 36px; cursor: pointer; }
+.member-order:disabled { opacity: .35; }
+.team-color-mark { border-top: 5px solid var(--team-color); }
+.member-count { font-size: .78rem; font-weight: normal; }
 </style>
 </head>
 <body>
@@ -744,6 +751,15 @@ body.dark-mode .text-link { color: var(--border-color); }
   </div>
 
   <div class="settings-box">
+    <h3 data-i18n="profileTitle">Einsatzbereich</h3>
+    <div class="btn-row">
+      <button id="profileSchool" class="btn blue" onclick="chooseProfile('school')" data-i18n="profileSchool">Schule</button>
+      <button id="profileSport" class="btn blue" onclick="chooseProfile('sport')" data-i18n="profileSport">Sport</button>
+      <button id="profileGeneral" class="btn blue" onclick="chooseProfile('general')" data-i18n="profileGeneral">Allgemein</button>
+    </div>
+    <p class="hint" data-i18n="profileHint"></p>
+  </div>
+  <div class="settings-box">
     <h3 data-i18n="settingsDraw">Ziehung</h3>
     <p class="hint" data-i18n="settingsDrawHint">Gilt für alle Ziehungen – einzelne Namen wie ganze Gruppen.</p>
     <div class="btn-row">
@@ -796,6 +812,10 @@ body.dark-mode .text-link { color: var(--border-color); }
   </div>
   <p class="hint" data-i18n="hintNameEnter">Mit der Eingabetaste geht es schneller – das Feld bleibt aktiv.</p>
 
+  <div class="btn-row">
+    <button class="btn blue" onclick="setAttendance(true)" data-i18n="allPresent">Alle anwesend</button>
+    <button class="btn blue" onclick="setAttendance(false)" data-i18n="allAbsent">Alle abwesend</button>
+  </div>
   <div id="demoBox" class="settings-box" hidden>
     <h3 data-i18n="titleDemo">Erst einmal ausprobieren?</h3>
     <p class="hint" data-i18n="hintDemo">Lädt eine Beispielklasse mit 24 Namen, Stufen und zwei Regeln. So siehst du alles in Aktion, ohne etwas zu tippen.</p>
@@ -825,7 +845,7 @@ body.dark-mode .text-link { color: var(--border-color); }
   <div id="featureLevels">
   <h3 data-i18n="titleLevels">Stufen</h3>
   <p class="hint" data-i18n="hintLevels">Tippe in der Liste oben auf das Feld hinter einem Namen, um die Stufe zu wechseln: A, B, C oder ohne. Was die Stufen bedeuten, entscheidest du – die App wertet nichts.</p>
-  <p class="hint" data-i18n="hintLevelsUse">Gemischte oder gleichstarke Gruppen stellst du dann unter „Gruppen zufällig erstellen“ ein.</p>
+  <p class="hint" data-i18n="hintLevelsUse">Ausgewogene Gruppen oder ähnliche Leistungsstufen wählst du unter „Gruppen zufällig erstellen“.</p>
   <div class="btn-row">
     <button class="btn red" onclick="clearLevels()" data-i18n="btnClearLevels">Alle Stufen löschen</button>
   </div>
@@ -914,6 +934,7 @@ body.dark-mode .text-link { color: var(--border-color); }
   <ul id="assignList"></ul>
 
   <h3 data-i18n="titleGroupsList">Gruppen</h3>
+  <div class="btn-row"><button class="btn blue" onclick="copyGroupList('manual')" data-i18n="copyTeams">Liste kopieren</button></div>
   <div id="groupsContainer" class="export-container"></div>
 
   <div class="btn-row">
@@ -1026,6 +1047,7 @@ body.dark-mode .text-link { color: var(--border-color); }
     <button id="jigsawViewHome"   class="btn blue" onclick="switchJigsawView('home')"   data-i18n="btnJigsawHome">Stammgruppen</button>
     <button id="jigsawViewExpert" class="btn blue" onclick="switchJigsawView('expert')" data-i18n="btnJigsawExpert">Expertengruppen</button>
   </div>
+  <div class="btn-row"><button class="btn blue" onclick="copyGroupList('auto')" data-i18n="copyTeams">Liste kopieren</button></div>
   <div id="teamsContainer" class="export-container"></div>
 
   <div class="btn-row">
@@ -1065,6 +1087,11 @@ body.dark-mode .text-link { color: var(--border-color); }
     <div id="aboutLiteRow" class="btn-row" hidden>
       <button class="btn orange" onclick="openLiteInfo()" data-i18n="btnAboutPro">Was kann FairMix Pro?</button>
     </div>
+    <div class="btn-row">
+      <button class="btn blue" onclick="rateApp()" data-i18n="rateApp">FairMix bewerten</button>
+      <button id="aboutRestore" class="btn blue" onclick="restorePurchase()" data-i18n="restorePurchase" hidden>Käufe wiederherstellen</button>
+    </div>
+    <p id="aboutProStatus" class="hint" hidden></p>
     <p class="legal-links">
       <a class="text-link" href="datenschutz.html" data-i18n="linkPrivacy">Datenschutzerklärung</a>
       <span aria-hidden="true">·</span>
@@ -1100,7 +1127,14 @@ body.dark-mode .text-link { color: var(--border-color); }
 <div id="liteModal" class="modal-overlay" role="dialog" aria-modal="true">
   <div class="modal-content" style="max-width:420px;">
     <h3 data-i18n="titleLiteInfo">Das kann FairMix Pro</h3>
+    <div id="iosUpgrade" hidden>
+      <p data-i18n="purchaseHint"></p>
+      <p id="storePrice" role="status" style="font-size:1.35rem;font-weight:700;"></p>
+      <button id="buyProButton" class="btn orange" style="width:100%;margin:4px 0;" onclick="buyPro()" data-i18n="buyPro">Vollversion freischalten</button>
+      <button id="restoreProButton" class="btn blue" style="width:100%;margin:4px 0;" onclick="restorePurchase()" data-i18n="restorePurchase">Käufe wiederherstellen</button>
+    </div>
     <ul id="liteFeatureNames" class="lite-list"></ul>
+    <div id="androidUpgrade">
     <h4 data-i18n="titleLiteSteps">So ziehen deine Namen mit um</h4>
     <ol class="lite-list">
       <li data-i18n="liteStep1">Hier exportieren – du bekommst eine Datei.</li>
@@ -1109,10 +1143,18 @@ body.dark-mode .text-link { color: var(--border-color); }
     </ol>
     <button class="btn green" style="width:100%;margin:0;" onclick="exportFromLiteInfo()" data-i18n="btnExportForMove">Namen jetzt exportieren</button>
     <button class="btn orange" style="width:100%;margin:8px 0 0;" onclick="openProStore()" data-i18n="btnOpenStore">FairMix Pro im Play Store öffnen</button>
+    </div>
     <button class="btn red" style="width:100%;margin:16px 0 0;" onclick="closeLiteInfo()" data-i18n="btnClose">Schließen</button>
   </div>
 </div>
 
+<div id="swapModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="swapTitle">
+  <div class="modal-content">
+    <h3 id="swapTitle" data-i18n="swapChoose">Mit wem tauschen?</h3>
+    <select id="swapTarget" style="width:100%;font-size:16px;" data-i18n-aria="swapChoose"></select>
+    <div class="modal-actions"><button class="btn blue" onclick="closeSwap()" data-i18n="btnCancel">Abbrechen</button><button class="btn green" onclick="confirmSwap()" data-i18n="swapMember">Tauschen</button></div>
+  </div>
+</div>
 <!-- ===================== UNIVERSAL-DIALOG ======================== -->
 <div id="dialogModal" class="modal-overlay" role="dialog" aria-modal="true">
   <div class="modal-content" style="max-width:380px;">
@@ -1174,7 +1216,7 @@ body.dark-mode .text-link { color: var(--border-color); }
 /* =================================================================
    FairMix Pro
    ================================================================= */
-const APP_VERSION = "1.23.4";
+const APP_VERSION = "2.0.0";
 
 /* -------------------------------------------------
    0  Fassung: Lite oder Pro
@@ -1185,6 +1227,20 @@ const APP_VERSION = "1.23.4";
    sauber liest.
    ------------------------------------------------- */
 const IS_LITE = false;
+/* Only the iOS build sets this flag. Android and the web keep their original editions. */
+const IOS_FREEMIUM = false;
+let iosPro = false;
+let storeBusy = false;
+let storeInteractionAt = 0;
+let storeEpoch = 0;
+let lastManualReviewSignature = null;
+let storePrice = '';
+let appProfile = 'school';
+function isBasic() { return IS_LITE || (IOS_FREEMIUM && !iosPro); }
+function isSport() { return appProfile === 'sport'; }
+function localGet(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (_) { return fallback; } }
+function localPut(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
+
 
 /* Funktionen, die Lite nicht anbietet. "data" steuert nur den Import –
    der Export bleibt in beiden Fassungen erreichbar, siehe canExport(). */
@@ -1199,6 +1255,38 @@ const PRO_STORE_URL = "https://play.google.com/store/apps/details?id=de.fairmix.
    ------------------------------------------------- */
 const i18n = {
   de: {
+    profileTitle: "Einsatzbereich",
+    profileSchool: "Schule",
+    profileSport: "Sport",
+    profileGeneral: "Allgemein",
+    profileHint: "Ändert Bezeichnungen und Standard-Teamfarben. Deine Daten bleiben erhalten.",
+    moveUp: "Nach oben",
+    moveDown: "Nach unten",
+    swapMember: "Person tauschen",
+    swapChoose: "Mit wem tauschen?",
+    swapDone: "Personen getauscht",
+    rateApp: "FairMix bewerten",
+    restorePurchase: "Käufe wiederherstellen",
+    buyPro: "Vollversion freischalten",
+    purchaseHint: "Einmal kaufen, dauerhaft nutzen. Kein Abo.",
+    purchaseUnavailable: "Der App Store ist gerade nicht erreichbar. Bitte später erneut versuchen.",
+    purchasePending: "Der Kauf wartet auf Bestätigung.",
+    purchaseRestored: "FairMix Pro ist freigeschaltet.",
+    purchaseNone: "Kein bestätigter Kauf gefunden.",
+    allPresent: "Alle anwesend",
+    allAbsent: "Alle abwesend",
+    confirmAllAbsent: "Alle als abwesend markieren? Die aktuellen Einteilungen werden geleert.",
+    teamBlue: "Blau",
+    teamRed: "Rot",
+    teamGreen: "Grün",
+    teamYellow: "Gelb",
+    teamOrange: "Orange",
+    teamPurple: "Violett",
+    copyTeams: "Liste kopieren",
+    copiedTeams: "Liste kopiert",
+    copyFailed: "Kopieren nicht möglich.",
+    sportTeam: "Team",
+    proStatus: "Pro freigeschaltet",
     appTitle: "FairMix Pro",
     navStart: "Start", navNames: "Namen", navDraw: "Ziehen",
     navGroups: "Manuell", navTeams: "Zufällig",
@@ -1487,7 +1575,7 @@ const i18n = {
     featData: "Import und Backup",
     featDataHint: "CSV-Import, gespeicherte Listen und Sicherungsdateien.",
     featLevels: "Stufen",
-    featLevelsHint: "Personen eine Stufe geben und Gruppen gemischt oder gleichstark bilden.",
+    featLevelsHint: "Personen eine Stufe geben und ausgewogene Gruppen oder Gruppen mit ähnlichen Leistungsstufen bilden.",
 
     settingsDraw: "Ziehung",
     settingsDrawHint: "Gilt für alle Ziehungen – einzelne Namen wie ganze Gruppen.",
@@ -1499,14 +1587,14 @@ const i18n = {
 
     titleLevels: "Stufen",
     titleLevelMode: "Mischung nach Stufe",
-    hintLevelsUse: "Gemischte oder gleichstarke Gruppen stellst du dann unter „Gruppen zufällig erstellen“ ein.",
+    hintLevelsUse: "Ausgewogene Gruppen oder ähnliche Leistungsstufen wählst du unter „Gruppen zufällig erstellen“.",
     hintLevelWhere: "Die Stufen selbst vergibst du unter „Namen verwalten“.",
     levelNone: "ohne Stufe",
     hintLevels: "Tippe in der Liste oben auf das Feld hinter einem Namen, um die Stufe zu wechseln: A, B, C oder ohne. Was die Stufen bedeuten, entscheidest du – die App wertet nichts.",
     hintLevelsPrivacy: "Stufen bleiben auf diesem Gerät und erscheinen weder in der Präsentation noch im Bild-Export.",
-    levelModeOff: "Ohne",
-    levelModeHetero: "Gemischt",
-    levelModeHomo: "Gleichstark",
+    levelModeOff: "Zufällig",
+    levelModeHetero: "Ausgewogene Gruppen",
+    levelModeHomo: "Ähnliche Leistungsstufen",
     hintLevelMode: "Regeln und fixierte Personen haben Vorrang. Die Mischung wird danach so gut wie möglich erreicht.",
     btnClearLevels: "Alle Stufen löschen",
     msgLevelsCleared: "Alle Stufen gelöscht.",
@@ -1529,13 +1617,45 @@ const i18n = {
 
     aboutTitle: "Über FairMix",
     aboutP1: "FairMix Pro ist ein Werkzeug für alle, die regelmäßig Gruppen einteilen müssen: Lehrkräfte und Kursleitende ebenso wie Trainerinnen und Trainer im Sport, Leitungen von Jugend- und Ferienfreizeiten, Chorleitungen, Ehrenamtliche in der Vereinsarbeit oder Teamverantwortliche in Unternehmen. Überall dort, wo aus einer Namensliste schnell und nachvollziehbar faire Gruppen entstehen sollen, spart FairMix Zeit und Diskussionen.",
-    aboutP2: "Gruppen lassen sich von Hand zusammenstellen oder automatisch erzeugen – nach Anzahl der Gruppen oder nach gewünschter Gruppengröße. Einzelne Personen können gezielt auf verschiedene Gruppen verteilt werden, und Regeln legen fest, wer immer zusammen und wer nie zusammen landen soll. Wer doch noch wechseln muss, wird einfach per Fingerdruck in eine andere Gruppe gezogen. Für das Gruppenpuzzle genügt es, die Themen einzugeben: FairMix bildet daraus Stammgruppen mit einem Kopf pro Thema und die passenden Expertengruppen, und ein Umschalter wechselt zwischen beiden Ansichten.",
+    aboutP2: "Gruppen lassen sich von Hand zusammenstellen oder automatisch erzeugen – nach Anzahl der Gruppen oder nach gewünschter Gruppengröße. Einzelne Personen können gezielt auf verschiedene Gruppen verteilt werden, und Regeln legen fest, wer immer zusammen und wer nie zusammen landen soll. Namen lassen sich innerhalb einer Gruppe frei sortieren, an jede Position einer anderen Gruppe ziehen oder direkt tauschen. Im Sportprofil sind Mannschaftsfarben und die Anwesenheitskontrolle schnell verfügbar. Für das Gruppenpuzzle genügt es, die Themen einzugeben: FairMix bildet daraus Stammgruppen mit einem Kopf pro Thema und die passenden Expertengruppen, und ein Umschalter wechselt zwischen beiden Ansichten.",
     aboutP3: "Genauso wichtig ist das Ziehen selbst: FairMix wählt einzelne Namen zufällig aus – etwa wer als Nächstes an die Reihe kommt oder eine Aufgabe übernimmt – und merkt sich dabei, wer bisher wie oft dran war, sodass niemand dauerhaft übergangen wird. Auch ganze Gruppen lassen sich ziehen. Das eignet sich besonders für die Reihenfolge von Präsentationen, für Spielrunden oder für die Verteilung von Stationen. Bereits gezogene Gruppen werden markiert und erst nach dem Zurücksetzen wieder berücksichtigt.",
-    aboutP4: "Ergänzend gibt es ein Rollensystem. Rollen wie Moderator, Zeitwächter oder Sprecher strukturieren die Zusammenarbeit und geben jedem Mitglied eine klare Aufgabe. Eigene Rollen lassen sich jederzeit hinzufügen. Für die Anzeige an Beamer oder Whiteboard gibt es einen Präsentationsmodus mit großer Schrift, und jede Einteilung kann als Bild gespeichert und geteilt werden.",
-    aboutP5: "Dabei bleibt alles auf dem Gerät: FairMix läuft vollständig lokal und offline, ohne Konto, ohne Werbung und ohne Übermittlung an externe Server. Einfach, sicher und fair – im Klassenraum genauso wie in der Turnhalle."
+    aboutP4: "Ergänzend gibt es ein Rollensystem. Rollen wie Moderator, Zeitwächter oder Sprecher strukturieren die Zusammenarbeit und geben jedem Mitglied eine klare Aufgabe. Eigene Rollen lassen sich jederzeit hinzufügen. Für die Anzeige an Beamer oder Whiteboard gibt es einen Präsentationsmodus mit großer Schrift, und jede Einteilung kann als Bild gespeichert und geteilt oder als Text kopiert werden.",
+    aboutP5: "Dabei bleibt alles auf dem Gerät: Die Gruppeneinteilung läuft lokal und offline, ohne Konto, Werbung oder Namensübertragung an externe Server. Nur für Käufe und Bewertungen werden die Dienste des jeweiligen App-Stores genutzt. Einfach, sicher und fair – im Klassenraum genauso wie in der Turnhalle."
   },
 
   en: {
+    profileTitle: "Use case",
+    profileSchool: "School",
+    profileSport: "Sports",
+    profileGeneral: "General",
+    profileHint: "Changes labels and default team colors. Your data stays intact.",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    swapMember: "Swap person",
+    swapChoose: "Swap with whom?",
+    swapDone: "People swapped",
+    rateApp: "Rate FairMix",
+    restorePurchase: "Restore purchases",
+    buyPro: "Unlock full version",
+    purchaseHint: "One-time purchase, permanent access. No subscription.",
+    purchaseUnavailable: "The App Store is unavailable. Please try again later.",
+    purchasePending: "Your purchase is awaiting approval.",
+    purchaseRestored: "FairMix Pro is unlocked.",
+    purchaseNone: "No verified purchase found.",
+    allPresent: "Everyone present",
+    allAbsent: "Everyone absent",
+    confirmAllAbsent: "Mark everyone absent? Current groups will be cleared.",
+    teamBlue: "Blue",
+    teamRed: "Red",
+    teamGreen: "Green",
+    teamYellow: "Yellow",
+    teamOrange: "Orange",
+    teamPurple: "Purple",
+    copyTeams: "Copy list",
+    copiedTeams: "List copied",
+    copyFailed: "Unable to copy.",
+    sportTeam: "Team",
+    proStatus: "Pro unlocked",
     appTitle: "FairMix Pro",
     navStart: "Start", navNames: "Names", navDraw: "Draw",
     navGroups: "Manual", navTeams: "Random",
@@ -1824,7 +1944,7 @@ const i18n = {
     featData: "Import and backup",
     featDataHint: "CSV import, saved lists and backup files.",
     featLevels: "Levels",
-    featLevelsHint: "Give people a level and build mixed or evenly matched groups.",
+    featLevelsHint: "Assign skill levels and build balanced groups or groups with similar skill levels.",
 
     settingsDraw: "Drawing",
     settingsDrawHint: "Applies to every draw – single names as well as whole groups.",
@@ -1836,14 +1956,14 @@ const i18n = {
 
     titleLevels: "Levels",
     titleLevelMode: "Mix by level",
-    hintLevelsUse: "You then choose mixed or evenly matched groups under “Create groups randomly”.",
+    hintLevelsUse: "Choose balanced groups or similar skill levels under “Create groups randomly”.",
     hintLevelWhere: "The levels themselves are assigned under “Manage names”.",
     levelNone: "no level",
     hintLevels: "In the list above, tap the box next to a name to change its level: A, B, C or none. What the levels mean is up to you – the app judges nothing.",
     hintLevelsPrivacy: "Levels stay on this device and never appear in presentation mode or in the image export.",
-    levelModeOff: "None",
-    levelModeHetero: "Mixed",
-    levelModeHomo: "Evenly matched",
+    levelModeOff: "Random",
+    levelModeHetero: "Balanced groups",
+    levelModeHomo: "Similar skill levels",
     hintLevelMode: "Rules and pinned people take priority. The mix is then achieved as well as possible.",
     btnClearLevels: "Clear all levels",
     msgLevelsCleared: "All levels cleared.",
@@ -1866,15 +1986,24 @@ const i18n = {
 
     aboutTitle: "About FairMix",
     aboutP1: "FairMix Pro is a tool for everyone who regularly has to divide people into groups: teachers and course instructors as well as sports coaches, leaders of youth and holiday camps, choir directors, volunteers in clubs and associations, or team leads in companies. Wherever fair, transparent groups need to emerge quickly from a list of names, FairMix saves time and arguments.",
-    aboutP2: "Groups can be put together by hand or generated automatically – either by number of groups or by desired group size. Individual people can be spread deliberately across the groups, and rules define who should always end up together and who never should. Anyone who still needs to move is simply dragged into another group. For the jigsaw method it is enough to enter the topics: FairMix builds home groups with one person per topic plus the matching expert groups, and a switch moves between the two views.",
+    aboutP2: "Groups can be put together by hand or generated automatically – either by number of groups or by desired group size. Individual people can be spread deliberately across the groups, and rules define who should always end up together and who never should. Reorder names within a group, drag them to any position in another group, or swap two members. The sports profile provides team colors and quick attendance controls. For the jigsaw method it is enough to enter the topics: FairMix builds home groups with one person per topic plus the matching expert groups, and a switch moves between the two views.",
     aboutP3: "Drawing at random matters just as much: FairMix picks individual names – for instance who goes next or who takes on a task – and remembers how often each person has been picked, so nobody is passed over for long. Whole groups can be drawn too. That works well for the running order of presentations, for rounds of a game, or for handing out stations. Groups already drawn are marked and only return after a reset.",
-    aboutP4: "A role system rounds this off. Roles such as moderator, timekeeper or presenter structure the collaboration and give every member a clear task. You can add your own roles at any time. For projectors and whiteboards there is a presentation mode with large type, and every arrangement can be saved and shared as an image.",
-    aboutP5: "Everything stays on the device: FairMix runs entirely locally and offline, with no account, no advertising and no transmission to external servers. Simple, safe and fair – in the classroom just as much as in the gym."
+    aboutP4: "A role system rounds this off. Roles such as moderator, timekeeper or presenter structure the collaboration and give every member a clear task. You can add your own roles at any time. For projectors and whiteboards there is a presentation mode with large type, and every arrangement can be saved and shared as an image or copied as text.",
+    aboutP5: "Everything stays on the device: Group assignment runs locally and offline, with no account, advertising or transmission of names to external servers. Only purchases and reviews use the respective app store services. Simple, safe and fair – in the classroom just as much as in the gym."
   }
 };
 
 let currentLang = "de";
+const sportLabels = {
+    de: {btnManageNames:'Spieler verwalten',titleNames:'Spieler verwalten',btnDrawNames:'Spieler auslosen',btnCreateGroups:'Teams manuell erstellen',btnRandomGroups:'Teams automatisch erstellen',titleGroups:'Manuelle Teameinteilung',titleGroupsList:'Teams',titleTeams:'Automatische Teameinteilung',titleClass:'Kader',groupWord:'Team',groupsWord:'Teams',btnLoadDemo:'Beispielmannschaft laden',levelModeHetero:'Ausgewogene Teams',settingsShowDemo:'Hinweis zur Beispielmannschaft'},
+    en: {btnManageNames:'Manage players',titleNames:'Manage players',btnDrawNames:'Draw players',btnCreateGroups:'Create teams manually',btnRandomGroups:'Create teams automatically',titleGroups:'Manual team creation',titleGroupsList:'Teams',titleTeams:'Automatic team creation',titleClass:'Squad',groupWord:'Team',groupsWord:'Teams',btnLoadDemo:'Load sample squad',levelModeHetero:'Balanced teams',settingsShowDemo:'Sample squad hint'}
+  };
+  const generalLabels = {de:{titleClass:'Namensliste',btnLoadDemo:'Beispielliste laden',settingsShowDemo:'Hinweis zur Beispielliste'},en:{titleClass:'Roster',btnLoadDemo:'Load sample roster',settingsShowDemo:'Sample roster hint'}};
 function t(key) {
+  const labels = (isSport() ? sportLabels : appProfile === 'general' ? generalLabels : {})[currentLang] || {};
+  if (Object.prototype.hasOwnProperty.call(labels, key)) return labels[key];
+  if(IOS_FREEMIUM && key==='hintExportLite') return currentLang==='de'?'Sichere deine Daten als Datei. Die Freischaltung ändert deine Namenslisten nicht.':'Back up your data as a file. Unlocking Pro does not change your lists.';
+  if(IOS_FREEMIUM && key==='lockedInLite') return 'Pro';
   const pack = i18n[currentLang] || i18n.de;
   return (key in pack) ? pack[key] : (i18n.de[key] !== undefined ? i18n.de[key] : key);
 }
@@ -2015,9 +2144,9 @@ const FEATURES = [
    wurde. */
 /* Der Name unterscheidet die beiden Store-Eintraege. Er wird zur Laufzeit
    gesetzt, damit beide Fassungen aus derselben Quelle entstehen. */
-i18n.de.appTitle = i18n.en.appTitle = IS_LITE ? "FairMix Lite" : "FairMix Pro";
+i18n.de.appTitle = i18n.en.appTitle = isBasic() ? (IOS_FREEMIUM ? "FairMix" : "FairMix Lite") : "FairMix Pro";
 
-function liteLocked(key) { return IS_LITE && LITE_LOCKED.indexOf(key) !== -1; }
+function liteLocked(key) { return isBasic() && LITE_LOCKED.indexOf(key) !== -1; }
 
 function featureOn(key) { return !liteLocked(key) && features[key] !== false; }
 
@@ -2025,7 +2154,7 @@ function featureOn(key) { return !liteLocked(key) && features[key] !== false; }
    Zugriff auf die eigenen Daten und in Lite der einzige Weg zu Pro; er
    haengt deshalb nicht an der Sperre. Der Import ist Komfort und bleibt
    Pro vorbehalten. */
-function canExport() { return IS_LITE || featureOn('data'); }
+function canExport() { return isBasic() || featureOn('data'); }
 function canImport() { return featureOn('data'); }
 let isAnimating   = false;
 
@@ -2058,7 +2187,7 @@ function saveState() {
   const state = {
     originalNames, presentNames, absentNames, groups, teams, teamNames, jigsaw, teamMode,
     fixedPersons, customRoles, activeRoleIds, drawnGroups, pairRules, drawCounts, pairHistory, features,
-    currentClass,
+    currentClass, appProfile,
     levels, levelMode, drawStyle, fairDraw, lastBackup, backupNagOff,
     timerMinutes, timerSound, showDemoHint, drawTasks, drawTask,
     roleChoiceMigrated: true
@@ -2110,6 +2239,7 @@ function loadState() {
     }
     trimPairHistory();
     currentClass = (typeof s.currentClass === "string") ? s.currentClass : "";
+    if (["school","sport","general"].includes(s.appProfile)) appProfile=s.appProfile;
     if (s.features && typeof s.features === "object") {
       FEATURES.forEach(f => {
         features[f.key] = (s.features[f.key] === undefined)
@@ -2271,6 +2401,8 @@ function uiPrompt(message, value)  { return openDialog({ message, cancel: true, 
    ------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", () => {
   loadState();
+  if (!(localGet('fairmix_full_state', {}) || {}).appProfile) appProfile = localGet('fairmix_profile', appProfile);
+  if (!['school','sport','general'].includes(appProfile)) appProfile = 'school';
   setLanguage(localStorage.getItem("fairmix_lang") || "de");
   document.getElementById("appVersion").textContent = APP_VERSION;
   renderAll();
@@ -2288,6 +2420,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
+    if (swapIsOpen())              return closeSwap();
     if (dialogIsOpen())            return closeDialog(false);
     if (presentationIsOpen())      return closePresentation();
     if (roleModalIsOpen())         return closeRoleModal();
@@ -2301,6 +2434,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("dialogModal").addEventListener("click", e => {
     if (e.target.id === "dialogModal") closeDialog(false);
   });
+  document.getElementById("swapModal").addEventListener("click", e => { if (e.target.id === "swapModal") closeSwap(); });
   document.getElementById("liteModal").addEventListener("click", e => {
     if (e.target.id === "liteModal") closeLiteInfo();
   });
@@ -2328,8 +2462,13 @@ function bindEnter(id, fn, keepFocus) {
 
 /* Android-Zurücktaste (Cordova) */
 document.addEventListener("deviceready", () => {
+  trackReview(false);
+  requestStoreStatus();
+  document.addEventListener('resume', () => { trackReview(false); requestStoreStatus(); });
+  if (IOS_FREEMIUM) nativeStore('observe', result=>{storeEpoch++;if(!storeBusy)refreshEntitlement(result);}, () => {});
   document.addEventListener("backbutton", e => {
     e.preventDefault();
+    if (swapIsOpen())         return closeSwap();
     if (dialogIsOpen())       return closeDialog(false);
     if (presentationIsOpen()) return closePresentation();
     if (roleModalIsOpen())    return closeRoleModal();
@@ -2340,7 +2479,16 @@ document.addEventListener("deviceready", () => {
   }, false);
 }, false);
 
+function chooseProfile(value) {
+  if (!['school','sport','general'].includes(value)) return;
+  appProfile = value; localPut('fairmix_profile', value); saveState();
+  setLanguage(currentLang); renderAll();
+}
 function updateSettingsUI() {
+  ['school','sport','general'].forEach(value => {
+    const node = document.getElementById('profile' + value[0].toUpperCase() + value.slice(1));
+    if (node) { node.classList.toggle('choice-active', appProfile === value); node.setAttribute('aria-pressed', String(appProfile === value)); }
+  });
   const mark = (id, on) => {
     const node = document.getElementById(id);
     if (node) node.classList.toggle("choice-active", on);
@@ -2448,6 +2596,85 @@ function renderFeatureList() {
 /* -------------------------------------------------
    Umstieg von Lite auf Pro
    ------------------------------------------------- */
+function nativeStore(action, success, failure, args = []) {
+  if (!window.cordova || typeof window.cordova.exec !== 'function') { failure('unavailable'); return; }
+  window.cordova.exec(success, failure, 'FairMixStore', action, args);
+}
+function refreshEntitlement(result) {
+  if (!IOS_FREEMIUM || !result || typeof result.pro !== 'boolean') return;
+  const changed = iosPro !== result.pro;
+  iosPro = result.pro;
+  if (changed) {
+    i18n.de.appTitle = i18n.en.appTitle = iosPro ? 'FairMix Pro' : 'FairMix';
+    setLanguage(currentLang); renderAll();
+    if (iosPro) closeLiteInfo();
+  }
+  updateStoreUI();
+}
+function updateStoreUI() {
+  const price = document.getElementById('storePrice');
+  if (price) price.textContent = storePrice || t('purchaseUnavailable');
+  const buy = document.getElementById('buyProButton');
+  if (buy) buy.disabled = storeBusy || !storePrice;
+  const restore = document.getElementById('restoreProButton');
+  if (restore) restore.disabled = storeBusy;
+  const aboutRestore = document.getElementById('aboutRestore');
+  if (aboutRestore) aboutRestore.disabled=storeBusy;
+  const status = document.getElementById('aboutProStatus');
+  if (status) { status.hidden = !IOS_FREEMIUM || !iosPro; status.textContent = t('proStatus'); }
+}
+function requestStoreStatus() {
+  if (!IOS_FREEMIUM || storeBusy) return;
+  const epoch=++storeEpoch;
+  nativeStore('status', result=>{if(epoch===storeEpoch && !storeBusy)refreshEntitlement(result);}, () => {});
+}
+function loadStorePrice() {
+  if (!IOS_FREEMIUM) return;
+  nativeStore('price', result => { storePrice = result.price || ''; updateStoreUI(); }, () => { storePrice = ''; updateStoreUI(); });
+}
+function runPurchase(action) {
+  if (!IOS_FREEMIUM || storeBusy) return;
+  storeEpoch++; storeBusy = true; storeInteractionAt = Date.now(); updateStoreUI();
+  nativeStore(action, result => {
+    storeBusy = false; storeInteractionAt = Date.now(); refreshEntitlement(result); updateStoreUI();
+    if (result.outcome === 'cancelled') return;
+    if (result.outcome === 'pending') notify(t('purchasePending'));
+    else if (result.pro) notify(t('purchaseRestored'));
+    else if (result.outcome === 'unknown') notify(t('purchaseUnavailable'), true);
+    else notify(t('purchaseNone'), true);
+  }, () => { storeBusy = false; updateStoreUI(); notify(t('purchaseUnavailable'), true); });
+}
+function buyPro() { runPurchase('purchase'); }
+function restorePurchase() { runPurchase('restore'); }
+function rateApp() {
+  if (!window.cordova) return;
+  const url = IOS_FREEMIUM ? 'https://apps.apple.com/app/id6811330537?action=write-review' : 'https://play.google.com/store/apps/details?id=' + (IS_LITE ? 'de.fairmix.lite' : 'de.fairmix.app');
+  nativeStore('openReview', () => {}, () => { try { window.open(url, '_system'); } catch (_) {} });
+}
+/* Count completed generations, not launches or favorable answers. The stores
+   decide whether to display their native review UI; attempts are local only. */
+function reviewState(now) {
+  const state = localGet('fairmix_review_v1', null);
+  if (!state || !Number.isFinite(state.first) || !Array.isArray(state.days) || !Array.isArray(state.attempts) || !Number.isFinite(state.count)) return {first:now,days:[],attempts:[],count:0};
+  return state;
+}
+function trackReview(success) {
+  if (!window.cordova || typeof window.cordova.exec !== 'function') return;
+  const now = Date.now(), state = reviewState(now), day = new Date(now).toDateString();
+  if (!state.days.includes(day)) state.days.push(day);
+  state.days = state.days.slice(-30);
+  if (success) state.count++;
+  localPut('fairmix_review_v1', state);
+}
+function maybeReview() {
+  if (!window.cordova || typeof window.cordova.exec !== 'function' || storeBusy || timerRunning || isAnimating || dialogIsOpen() || presentationIsOpen() || roleModalIsOpen() || liteInfoIsOpen() || swapIsOpen()) return;
+  const now = Date.now(), day = 86400000, state = reviewState(now);
+  if(now-storeInteractionAt < day) return;
+  state.attempts = state.attempts.filter(x => Number.isFinite(x) && now-x < 365*day);
+  if (now-state.first < 7*day || state.days.length < 3 || state.count < 5 || state.attempts.length >= 2 || state.attempts.some(x => now-x < 120*day)) return;
+  state.attempts.push(now); localPut('fairmix_review_v1', state);
+  nativeStore('review', () => {}, () => {});
+}
 function openLiteInfo() {
   const liste = document.getElementById("liteFeatureNames");
   if (liste) {
@@ -2456,6 +2683,9 @@ function openLiteInfo() {
             .forEach(f => liste.appendChild(el("li", { text: t(f.label) + " – " + t(f.hint) })));
   }
   const box = document.getElementById("liteModal");
+  document.getElementById('androidUpgrade').hidden = IOS_FREEMIUM;
+  document.getElementById('iosUpgrade').hidden = !IOS_FREEMIUM;
+  if (IOS_FREEMIUM) { updateStoreUI(); loadStorePrice(); }
   if (box) box.classList.add("open");
 }
 
@@ -2516,12 +2746,15 @@ function applyFeatureVisibility() {
   if (kopf) kopf.textContent = t(imPuzzle ? 'titleJigsaw' : 'titleTeams');
   set("settingsExport",  canExport());
   set("settingsBackup",  canImport());
-  set("liteExportHint",  IS_LITE);
-  set("liteFeatureHint", IS_LITE);
-  set("liteUpsellRow",   IS_LITE);
-  set("aboutLiteP",      IS_LITE);
-  set("aboutLiteRow",    IS_LITE);
+  set("liteExportHint",  isBasic());
+  set("liteFeatureHint", isBasic());
+  set("liteUpsellRow",   isBasic());
+  set("aboutLiteP",      isBasic());
+  set("aboutLiteRow",    isBasic());
   set("saveLoadBox",     featureOn('classes'));
+  set('aboutRestore', IOS_FREEMIUM);
+  set('aboutLiteP', isBasic() && !IOS_FREEMIUM);
+  updateStoreUI();
   document.querySelectorAll(".feature-roles").forEach(b => { b.hidden = !featureOn('roles'); });
 }
 
@@ -2557,6 +2790,10 @@ function renderAll() {
    ------------------------------------------------- */
 function showPage(id) {
   if (isAnimating) return;
+  if(id==='pageStart' && activePageId()==='pageGroups' && Object.values(groups).filter(g=>g.length).length>=2){
+    const signature=JSON.stringify(Object.keys(groups).map(k=>groups[k].map(m=>m.name).sort()).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+    if(signature!==lastManualReviewSignature){lastManualReviewSignature=signature;trackReview(true);}
+  }
   /* beim Seitenwechsel nicht das Rad der letzten Ziehung stehen lassen */
   Object.keys(wheelState).forEach(k => { wheelState[k].frozen = false; });
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -2573,6 +2810,7 @@ function showPage(id) {
   document.querySelectorAll('.bigDisplay, .task-display').forEach(d => d.classList.remove('visible'));
   window.scrollTo(0, 0);
   renderAll();
+  if (id === "pageStart") maybeReview();
 }
 
 function activePageId() {
@@ -2670,7 +2908,7 @@ function takeSnapshot() {
      pushUndo macht. */
   return JSON.parse(JSON.stringify({
     originalNames, presentNames, absentNames, groups, teams, teamNames, jigsaw,
-    fixedPersons, pairRules, drawCounts, drawnGroups, levels, pairHistory
+    fixedPersons, pairRules, drawCounts, drawnGroups, levels, pairHistory, currentClass, appProfile
   }));
 }
 
@@ -2705,6 +2943,8 @@ function performUndo() {
   drawnGroups   = snap.drawnGroups;
   levels        = snap.levels || {};
   pairHistory   = snap.pairHistory || {};
+  if(typeof snap.currentClass==='string') currentClass=snap.currentClass;
+  if(['school','sport','general'].includes(snap.appProfile) && appProfile!==snap.appProfile) {appProfile=snap.appProfile;localPut('fairmix_profile',appProfile);setLanguage(currentLang);}
   saveState();
   renderAll();
 
@@ -2745,6 +2985,7 @@ function openPresentation(mode) {
 
   cards.forEach(c => {
     const card = el("div", { className: "present-card" });
+    applyTeamColor(card,mode,c.key);
     presentCards.push({ key: c.key, node: card, title: c.title });
     card.appendChild(el("h3", { text: c.title }));
     const ul = el("ul");
@@ -3048,62 +3289,107 @@ function boxUnderPointer(e) {
   return node.closest(dragData.type === 'manual' ? '.groupBox' : '.teamBox');
 }
 
+let dragMarker = null;
+function insertionAt(box, y) {
+  const rows = Array.from(box.querySelectorAll('li[data-member-index]'));
+  for (const row of rows) {
+    const bounds = row.getBoundingClientRect();
+    if (y < bounds.top + bounds.height / 2) return {index:Number(row.dataset.memberIndex), row, side:'before'};
+  }
+  return {index:rows.length, row:rows[rows.length-1] || null, side:'after'};
+}
+function clearDragMarker() {
+  if (dragMarker) dragMarker.classList.remove('member-insert-before','member-insert-after');
+  dragMarker = null;
+}
 function onMemberDragMove(e) {
   moveDragGhost(e);
   const box = boxUnderPointer(e);
-  if (dragOverBox && dragOverBox !== box) dragOverBox.classList.remove("drop-target");
-  dragOverBox = box;
-  if (box) box.classList.add("drop-target");
-}
-
-/* Verschiebt ein Mitglied in eine andere Gruppe bzw. ein anderes Team.
-   Erst wird alles geprüft, dann der Schnappschuss angelegt – vorher lag
-   bei einem Abbruch ein Eintrag im Rückgängig-Stapel, der nichts bewirkte.
-   Ausgelagert, weil der Ziehvorgang selbst sich nicht testen lässt.
-   Gibt das verschobene Mitglied zurück, oder null. */
-function moveMember(info, target) {
-  if (!info) return null;
-  let quelle, ziel;
-
-  if (info.type === 'manual') {
-    if (target === undefined || target === null || target === info.key) return null;
-    if (!groups[target] || !groups[info.key]) return null;
-    quelle = groups[info.key]; ziel = groups[target];
-  } else {
-    const idx = parseInt(target, 10);
-    if (!Number.isInteger(idx) || idx === info.key) return null;
-    if (!teams[idx] || !teams[info.key]) return null;
-    quelle = teams[info.key]; ziel = teams[idx];
+  if (dragOverBox && dragOverBox !== box) dragOverBox.classList.remove('drop-target');
+  dragOverBox = box; clearDragMarker();
+  if (box) {
+    box.classList.add('drop-target');
+    const at = insertionAt(box,e.clientY);
+    if (at.row) { dragMarker = at.row; dragMarker.classList.add(at.side === 'before' ? 'member-insert-before' : 'member-insert-after'); }
   }
-
-  const member = quelle[info.index];
-  if (!member) return null;
-
-  pushUndo();
-  /* Nur die automatischen Gruppen gehoeren zum Puzzle. Wird dort von Hand
-     verschoben, weichen Stamm- und Expertenansicht voneinander ab: der
-     Umschalter holte den alten Stand zurueck und die Verschiebung waere
-     stillschweigend weg. Die manuellen Gruppen sind davon unberuehrt. */
-  if (info.type !== 'manual') endJigsaw();
-  quelle.splice(info.index, 1);
-  ziel.push(member);
-  saveState();
-  renderAll();
-  return member;
 }
-
+function memberArray(type, key) {
+  if (type === 'manual') return Object.prototype.hasOwnProperty.call(groups,key) && Array.isArray(groups[key]) ? groups[key] : null;
+  if (type !== 'auto' || key === null || key === '' || !/^\d+$/.test(String(key))) return null;
+  return Array.isArray(teams[Number(key)]) ? teams[Number(key)] : null;
+}
+/* insertion is a slot in the destination BEFORE removal. Omitted = append,
+   except same group, where the old two-argument API remains a no-op. */
+function moveMember(info, target, insertion) {
+  if (!info || target === undefined || target === null || !Number.isInteger(info.index)) return null;
+  const source = memberArray(info.type,info.key), dest = memberArray(info.type,target);
+  if (!source || !dest || !source[info.index]) return null;
+  const same = source === dest;
+  if (same && insertion === undefined) return null;
+  const slot = insertion === undefined ? dest.length : insertion;
+  if (!Number.isInteger(slot) || slot < 0 || slot > dest.length) return null;
+  const at = same && slot > info.index ? slot-1 : slot;
+  if (same && at === info.index) return null;
+  pushUndo();
+  if (!same && info.type === 'auto') endJigsaw();
+  const member = source.splice(info.index,1)[0]; dest.splice(at,0,member);
+  if (same && info.type === 'auto' && jigsaw) {
+    const view = jigsaw.view === 'expert' ? jigsaw.expert : jigsaw.home;
+    view[Number(info.key)] = dest.map(m=>({name:m.name,topic:m.topic}));
+  }
+  saveState(); renderAll(); return member;
+}
+function swapMembers(first, second) {
+  if (!first || !second || first.type !== second.type) return false;
+  const a=memberArray(first.type,first.key), b=memberArray(second.type,second.key);
+  if (!a || !b || a===b || !Number.isInteger(first.index) || !Number.isInteger(second.index) || !a[first.index] || !b[second.index]) return false;
+  pushUndo(); if (first.type==='auto') endJigsaw();
+  [a[first.index],b[second.index]]=[b[second.index],a[first.index]];
+  saveState(); renderAll(); showUndoToast(t('swapDone')); return true;
+}
+function orderButtons(info, length) {
+  const controls=el('div'); controls.style.cssText='display:flex;gap:2px;';
+  [-1,1].forEach(dir=>{
+    const label=t(dir<0?'moveUp':'moveDown');
+    const btn=el('button',{className:'member-order',text:dir<0?'↑':'↓',title:label,aria:label,onClick:()=>{
+      const m=moveMember(info,info.key,info.index+(dir<0?-1:2));
+      if(m) showUndoToast('"'+m.name+'" '+t('toastMoved'));
+    }}); btn.disabled=dir<0?info.index===0:info.index===length-1; controls.appendChild(btn);
+  });
+  const swap=el('button',{className:'member-order',text:'⇄',title:t('swapMember'),aria:t('swapMember'),onClick:()=>openSwap(info)});
+  swap.disabled=info.type==='manual'?Object.keys(groups).length<2:teams.length<2;
+  controls.appendChild(swap);
+  return controls;
+}
+let swapSource=null, swapTargets=[];
+function openSwap(info) {
+  const select=document.getElementById('swapTarget');
+  select.innerHTML=''; swapTargets=[]; swapSource=info;
+  const choices=info.type==='manual'?Object.keys(groups):teams.map((_,i)=>i);
+  choices.filter(k=>String(k)!==String(info.key)).forEach(k=>memberArray(info.type,k).forEach((m,index)=>{
+    swapTargets.push({type:info.type,key:k,index});
+    const o=el('option',{text:(info.type==='manual'?k:teamLabel(k))+' – '+m.name});o.value=String(swapTargets.length-1);select.appendChild(o);
+  }));
+  if(!swapTargets.length)return notify(t('msgNoNames'),true);
+  select.value='0';document.getElementById('swapModal').classList.add('open');
+}
+function closeSwap() { document.getElementById('swapModal').classList.remove('open');swapSource=null;swapTargets=[]; }
+function swapIsOpen() { return document.getElementById('swapModal').classList.contains('open'); }
+function confirmSwap() {
+  const first=swapSource, second=swapTargets[Number(document.getElementById('swapTarget').value)];
+  closeSwap();swapMembers(first,second);
+}
 function onMemberDragEnd(e) {
-  const box  = boxUnderPointer(e);
-  const info = dragData;
+  const box=boxUnderPointer(e), info=dragData, at=box?insertionAt(box,e.clientY):null;
   cleanupMemberDrag(e);
-  if (!box || !info) return;
-
-  const target = info.type === 'manual' ? box.dataset.group : box.dataset.team;
-  const member = moveMember(info, target);
-  if (member) showUndoToast('"' + member.name + '" ' + t('toastMoved'));
+  if(!box||!info||!at)return;
+  const target=info.type==='manual'?box.dataset.group:box.dataset.team;
+  const m=moveMember(info,target,at.index);
+  if(m)showUndoToast('"'+m.name+'" '+t('toastMoved'));
 }
 
 function cleanupMemberDrag(e) {
+  clearDragMarker();
   if (dragGhost)   { dragGhost.remove(); dragGhost = null; }
   if (dragOverBox) { dragOverBox.classList.remove("drop-target"); dragOverBox = null; }
   const h = (e && (e.currentTarget || e.target)) || null;
@@ -3265,7 +3551,8 @@ function exportAsImage(mode) {
       ctx.strokeStyle = C.border;
       ctx.lineWidth = 3;
       ctx.stroke();
-
+      const color=teamColor(mode,c.key);
+      if(color){ctx.fillStyle=color;ctx.fillRect(x+12,y+7,CARD_W-24,5);}
       ctx.fillStyle = C.text;
       ctx.font = "700 24px " + FONT;
       ctx.textAlign = "center";
@@ -3644,18 +3931,20 @@ const DEMO_RULES = {
 function loadDemoClass() {
   const apply = () => {
     pushUndo();
-    originalNames  = [...DEMO_NAMES];
-    presentNames   = [...DEMO_NAMES];
+    const sample = isSport() ? ['Lukas','Ben','Finn','Jonas','Max','Emil','Noah','Paul','Leon','Mia','Emma','Lina','Lea','Ida','Hannah','Nele','Luca','Oskar','Ella','Anna'] : DEMO_NAMES;
+    originalNames  = [...sample];
+    presentNames   = [...sample];
     absentNames    = [];
     fixedPersons   = [];
     groups         = {};
     teams          = [];
     teamNames      = [];
+    endJigsaw();
     drawnGroups    = { manual: [], auto: [] };
     drawCounts     = {};
     pairHistory    = {};
-    levels         = Object.assign({}, DEMO_LEVELS);
-    pairRules      = {
+    levels         = isSport() ? Object.fromEntries(sample.map((n,i)=>[n,i%3+1])) : Object.assign({}, DEMO_LEVELS);
+    pairRules      = isSport() ? {together:[],apart:[]} : {
       together: DEMO_RULES.together.map(pr => [...pr]),
       apart:    DEMO_RULES.apart   .map(pr => [...pr])
     };
@@ -3816,6 +4105,8 @@ function buildClassEntry() {
   return {
     date: d.toLocaleDateString(loc) + " " + d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }),
     original: [...originalNames], present: [...presentNames], absent: [...absentNames],
+    profile: appProfile,
+    ...(isSport() ? {lineup: JSON.parse(JSON.stringify({groups,teams,teamNames}))} : {}),
     levels:     pickForNames(levels,     originalNames),
     drawCounts: pickForNames(drawCounts, originalNames),
     pairHistory: historie,
@@ -3867,10 +4158,23 @@ function applyClassEntry(name, snapshot) {
   if (!entry || !Array.isArray(entry.original)) { notify(t('msgListBroken'), true); return false; }
 
   if (snapshot) pushUndo();
+  appProfile=['school','sport','general'].includes(entry.profile)?entry.profile:'school';
+  localPut('fairmix_profile',appProfile);setLanguage(currentLang);
   originalNames = [...entry.original];
   absentNames   = Array.isArray(entry.absent)  ? [...entry.absent]  : [];
   presentNames  = Array.isArray(entry.present) ? [...entry.present] : [...entry.original];
   groups = {}; teams = []; teamNames = []; jigsaw = null;
+  if(isSport() && entry.lineup && typeof entry.lineup==='object') {
+    const allowed=new Set(rosterNames());
+    const clean=(list,seen)=>Array.isArray(list)?list.filter(m=>m&&typeof m.name==='string'&&allowed.has(m.name)&&!seen.has(m.name)&&seen.add(m.name)).map(m=>({name:m.name,roleId:typeof m.roleId==='string'?m.roleId:null})):[];
+    const manualSeen=new Set(), autoSeen=new Set(), data=entry.lineup;
+    if(data.groups && typeof data.groups==='object' && !Array.isArray(data.groups)) {
+      groups=Object.fromEntries(Object.keys(data.groups).filter(k=>k!=='__proto__'&&k!=='constructor'&&k!=='prototype').map(k=>[k,clean(data.groups[k],manualSeen)]));
+    }
+    if(Array.isArray(data.teams)) teams=data.teams.map(list=>clean(list,autoSeen));
+    if(Array.isArray(data.teamNames)) teamNames=data.teamNames.map(n=>typeof n==='string'?n:'');
+    presentNames=availableNames();
+  }
   drawnGroups = { manual: [], auto: [] };
   /* Stufen, Regeln, fixierte Personen und Ziehungshistorie gehören zur Lerngruppe,
      nicht zur App. Ältere Einträge ohne diese Felder verhalten sich wie bisher. */
@@ -4010,7 +4314,7 @@ function backupPayload() {
     /* Herkunft der Datei. Pro wertet das aus, um die Funktionsschalter
        einer Lite-Sicherung zu ueberspringen – sonst startete Pro nach dem
        Import mit ausgeschalteten Zusatzfunktionen. */
-    lite: IS_LITE,
+    lite: isBasic(),
     exported: new Date().toISOString(),
     state: safeParse(localStorage.getItem("fairmix_full_state"), {}),
     savedLists: safeParse(localStorage.getItem("fairmix_saved_lists"), {})
@@ -4557,6 +4861,7 @@ function generateJigsaw() {
   applyJigsawView();
   saveState();
   renderAll();
+  if(!ergebnis.warnung) trackReview(true);
   notify(ergebnis.warnung ? t(ergebnis.warnung) : t('msgJigsawDone'), !!ergebnis.warnung);
 }
 
@@ -4807,7 +5112,7 @@ function updateTeamPreview() {
   const sizeFeld  = document.getElementById("teamSize");
   if (!countFeld || !sizeFeld) return;
 
-  const anwesend = presentNames.length;
+  const anwesend = isSport() ? rosterNames().length : presentNames.length;
   const countRaw = countFeld.value.trim();
   const sizeRaw  = sizeFeld.value.trim();
 
@@ -4892,7 +5197,7 @@ function generateTeams() {
     return notify(t('msgEnterNumber'), true);
   }
 
-  const all = [...presentNames];
+  const all = isSport() ? rosterNames() : [...presentNames];
   if (!all.length) return notify(t('msgNoNames'), true);
 
   const hatteGruppen = teams.length > 0;
@@ -5095,12 +5400,45 @@ function generateTeams() {
     /* Konkret sagen, welche Regel klemmt – sonst sucht die Lehrkraft blind. */
     const wo = blockedPair ? " (" + blockedPair[0] + " / " + blockedPair[1] + ")" : "";
     notify(t('msgRulesUnsolved') + wo, true);
-  } else if (hatteGruppen) {
-    showUndoToast(t('msgTeamsGenerated'));
+  } else {
+    trackReview(true);
+    if (hatteGruppen) showUndoToast(t('msgTeamsGenerated'));
   }
 }
 
-function teamLabel(i) { return teamNames[i] || (t('groupWord') + " " + (i + 1)); }
+const TEAM_COLORS = [['teamBlue','#2878d0'],['teamRed','#d34d4d'],['teamGreen','#32955a'],['teamYellow','#d5a31d'],['teamOrange','#e17d29'],['teamPurple','#8a61c4']];
+function teamLabel(i) {
+  if (teamNames[i]) return teamNames[i];
+  if (isSport() && !jigsawActive() && i<TEAM_COLORS.length) return t('sportTeam')+' '+t(TEAM_COLORS[i][0]);
+  return t('groupWord') + ' ' + (i+1);
+}
+function teamColor(mode,key) {
+  if (!isSport() || (mode==='auto' && jigsawActive())) return null;
+  const i=mode==='manual'?Object.keys(groups).indexOf(key):Number(key);
+  return i>=0 && i<TEAM_COLORS.length ? TEAM_COLORS[i][1] : null;
+}
+function applyTeamColor(node,mode,key) {
+  const color=teamColor(mode,key);
+  if(color){node.classList.add('team-color-mark');node.style.setProperty('--team-color',color);}
+}
+function copyGroupList(mode) {
+  const cards=buildCards(mode);
+  if (!cards.length) return notify(t('msgNoGroups'),true);
+  const text=cards.map(c=>c.title+' ('+c.members.length+')\n'+c.members.map(m=>m.name).join('\n')).join('\n\n');
+  if(window.cordova && typeof window.cordova.exec==='function') nativeStore('copy',()=>notify(t('copiedTeams')),()=>notify(t('copyFailed'),true),[text]);
+  else if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>notify(t('copiedTeams')),()=>notify(t('copyFailed'),true));
+  else notify(t('copyFailed'),true);
+}
+function setAttendance(present) {
+  if(!originalNames.length || (present ? !absentNames.length : absentNames.length===originalNames.length)) return;
+  const apply=()=>{
+    pushUndo();
+    if(present){ absentNames=[]; presentNames=availableNames(); }
+    else { absentNames=originalNames.slice();presentNames=[];Object.keys(groups).forEach(k=>groups[k]=[]);teams=[];teamNames=[];drawnGroups={manual:[],auto:[]};endJigsaw(); }
+    saveState();renderAll();showUndoToast(t(present?'allPresent':'allAbsent'));
+  };
+  if(present)apply();else uiConfirm(t('confirmAllAbsent')).then(ok=>{if(ok)apply();});
+}
 
 function renameTeam(i) {
   uiPrompt(t('promptRenameGroup'), teamLabel(i)).then(value => {
@@ -5636,10 +5974,11 @@ function updateGroups() {
   keys.forEach(g => {
     const box = el("div", { className: "groupBox" });
     box.dataset.group = g;
+    applyTeamColor(box,"manual",g);
     if (drawnGroups.manual.includes(g)) box.classList.add("drawn-group");
 
     const header = el("div", { className: "group-header" });
-    header.appendChild(el("h3", { text: g }));
+    header.appendChild(el("h3", { text: g + " (" + groups[g].length + ")" }));
 
     const actions = el("div", { className: "header-actions" });
     actions.appendChild(el("button", {
@@ -5660,7 +5999,7 @@ function updateGroups() {
 
     const ul = el("ul");
     (groups[g] || []).forEach((m, i) => {
-      const li = el("li");
+      const li = el("li"); li.dataset.memberIndex = i;
       const row = el("div");
       row.style.cssText = "display:flex;align-items:center;gap:6px;width:100%;";
 
@@ -5672,6 +6011,7 @@ function updateGroups() {
 
       row.appendChild(handle);
       row.appendChild(nameSpan);
+      row.appendChild(orderButtons({type:"manual",key:g,index:i}, groups[g].length));
       row.appendChild(el("button", {
         className: "member-remove", text: "❌",
         title: t('tipRemoveFromGroup'), aria: t('tipRemoveFromGroup'),
@@ -5702,10 +6042,11 @@ function renderTeams() {
   teams.forEach((tm, i) => {
     const box = el("div", { className: "teamBox" });
     box.dataset.team = i;
+    applyTeamColor(box,"auto",i);
     if (drawnGroups.auto.includes(i)) box.classList.add("drawn-group");
 
     const header = el("div", { className: "group-header" });
-    header.appendChild(el("h3", { text: teamLabel(i) }));
+    header.appendChild(el("h3", { text: teamLabel(i) + " (" + tm.length + ")" }));
 
     const actions = el("div", { className: "header-actions" });
     /* In der Stammansicht ist "Stammgruppe 3" erzeugt und wird beim
@@ -5725,7 +6066,7 @@ function renderTeams() {
 
     const ul = el("ul");
     tm.forEach((m, idx) => {
-      const li = el("li");
+      const li = el("li"); li.dataset.memberIndex = idx;
       const row = el("div");
       row.style.cssText = "display:flex;align-items:center;gap:6px;width:100%;";
 
@@ -5768,6 +6109,7 @@ function renderTeams() {
         row.appendChild(chip);
       }
 
+      row.appendChild(orderButtons({type:"auto",key:i,index:idx}, tm.length));
       row.appendChild(el("button", {
         className: "member-remove", text: "❌",
         title: t('tipRemoveFromGroup'), aria: t('tipRemoveFromGroup'),

@@ -70,10 +70,11 @@
     <li>optionally the tasks you save for the name draw (for example “board duty”) and
         the task last selected; which person drew which task is not stored</li>
     <li>the time of your last backup, so that the app can remind you</li>
-    <li>your settings for language, colour mode and draw display</li>
+    <li>your settings for language, colour mode, use case and draw display</li>
+    <li>local counters for review requests (usage days, number of group assignments and request times); on iOS, the last verified unlock status</li>
   </ul>
   <p>
-    This data is stored using the browser technology <em>localStorage</em> in the
+    This data is stored using the browser technology <em>localStorage</em> or, for the iOS unlock status, <em>UserDefaults</em> in the
     protected app directory. It is never transmitted. Uninstalling the app removes it
     completely. Within the app, names can be removed via “Delete all”, saved classes via
     “Delete”, and saved tasks individually.
@@ -110,14 +111,13 @@
 
   <h2>6. Internet connections</h2>
   <p>
-    The app does not establish any network connections of its own. It contains no
-    external libraries, no fonts from third-party servers and no embedded content.
+    Group assignment works offline. For purchase verification, purchase restoration and reviews, the app uses native app store services. These services may establish an internet connection. The app does not send name lists, groups or skill levels to them. It does not load fonts or embedded content from third-party servers.
   </p>
 
   <h2>7. Distribution via an app store</h2>
   <p>
     When you download the app from an app store, its operator independently processes
-    data (such as your account, device and the time of download). The provider of this
+    data (such as your account, device and the time of download), including when you make in-app purchases or submit reviews. The provider of this
     app has no influence over this. The privacy terms of the respective operator apply.
   </p>
 

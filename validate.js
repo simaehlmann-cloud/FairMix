@@ -417,9 +417,9 @@ else {
 
 /* Der Export muss die Sperre überleben: er ist in Lite der einzige Weg,
    die eigenen Namen nach Pro mitzunehmen. */
-if (!/function canExport\(\)\s*\{\s*return IS_LITE \|\|/.test(js))
+if (!/function canExport\(\)\s*\{\s*return isBasic\(\) \|\|/.test(js))
   E('canExport hängt nicht am Lite-Schalter – Lite käme ohne Export nicht zu Pro');
-if (!/lite: IS_LITE/.test(js)) E('Die Sicherung kennzeichnet ihre Herkunft nicht');
+if (!/lite: isBasic\(\)/.test(js)) E('Die Sicherung kennzeichnet ihre Herkunft nicht');
 if (!/data\.lite === true/.test(js))
   E('Import wertet die Herkunft nicht aus – Pro startete nach einer Lite-Sicherung ohne Zusatzfunktionen');
 
