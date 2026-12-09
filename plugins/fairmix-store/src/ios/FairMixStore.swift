@@ -145,8 +145,10 @@ class FairMixStore: CDVPlugin {
                     await tx.finish()
                     if let id = self.observer {
                         let response: CDVPluginResult? = CDVPluginResult(status: .ok, messageAs: state)
-                        response?.setKeepCallbackAs(true)
-                        self.commandDelegate.send(response, callbackId: id)
+                        if let response = response {
+                            response.setKeepCallbackAs(true)
+                            self.commandDelegate.send(response, callbackId: id)
+                        }
                     }
                 }
             }
@@ -162,9 +164,8 @@ class FairMixStore: CDVPlugin {
     @objc(openReview:) func openReview(_ command: CDVInvokedUrlCommand) {
         Task { @MainActor in
             guard let url = URL(string:"https://apps.apple.com/app/id6811330537?action=write-review") else { self.fail(command,"invalid-url"); return }
-            UIApplication.shared.open(url, options: [:]) { ok in
-                Task { @MainActor in if ok { self.send(command,["opened":true]) } else { self.fail(command,"open-failed") } }
-            }
+            let ok = await UIApplication.shared.open(url, options: [:])
+            if ok { self.send(command,["opened":true]) } else { self.fail(command,"open-failed") }
         }
     }
     @objc(copy:) func copy(_ command: CDVInvokedUrlCommand) {
