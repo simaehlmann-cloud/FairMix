@@ -1,0 +1,1 @@
+{"name":"cordova-plugin-fairmix-store","version":"1.0.0","description":"FairMix native StoreKit, review and clipboard bridge","cordova":{"id":"cordova-plugin-fairmix-store","platforms":["ios","android"]},"keywords":["ecosystem:cordova","cordova-ios","cordova-android"],"license":"UNLICENSED"}

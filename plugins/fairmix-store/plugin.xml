@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0" id="cordova-plugin-fairmix-store" version="1.0.0">
+  <name>FairMixStore</name>
+  <platform name="ios">
+    <config-file target="config.xml" parent="/*">
+      <feature name="FairMixStore"><param name="ios-package" value="FairMixStore" /></feature>
+    </config-file>
+    <source-file src="src/ios/FairMixStore.swift" />
+    <framework src="StoreKit.framework" />
+  </platform>
+  <platform name="android">
+    <config-file target="res/xml/config.xml" parent="/*">
+      <feature name="FairMixStore"><param name="android-package" value="de.fairmix.store.FairMixStore" /></feature>
+    </config-file>
+    <source-file src="src/android/FairMixStore.java" target-dir="src/de/fairmix/store" />
+    <framework src="com.google.android.play:review:2.0.2" />
+  </platform>
+</plugin>
