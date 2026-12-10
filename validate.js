@@ -508,9 +508,10 @@ for (const [f, ziele] of Object.entries(VERWEISE))
 if (!errors.some(e => /impressum|datenschutz|config\.xml nennt/.test(e))) O('Rechtstexte vollständig und widerspruchsfrei, deutsch und englisch');
 
 /* ---------- 13b. Webfassung der Rechtstexte ---------- */
-/* docs/ wird von GitHub Pages ausgeliefert und ist die Adresse, die im
-   Play-Store-Eintrag steht. Sie entsteht aus denselben Dateien wie die
-   Fassung in der App. Läuft sie auseinander, zeigt der Store etwas
+/* docs/rechtliches/fairmix/ wird von Hand ins oeffentliche Repo
+   simaehlmann-cloud.github.io kopiert und ist die Datenschutz- und
+   Support-Adresse in beiden Stores. Sie entsteht aus denselben Dateien wie
+   die Fassung in der App. Läuft sie auseinander, zeigt der Store etwas
    anderes als die App – bei einer Datenschutzerklärung kein
    Schönheitsfehler, sondern eine Falschangabe. */
 /* Nur im Quellbaum. build-lite.sh legt kein docs/ an: die Rechtstexte im
@@ -532,9 +533,25 @@ if (istLite) {
     }
   } catch (e) { docsVeraltet.push('nicht erzeugbar: ' + e.message); }
 
+  /* Die Umformung muss gegriffen haben: Im Web gibt es keine App, zu der
+     man zurueckkehren koennte. Und kein Store-Link – die Seite steht auch
+     im App-Store-Eintrag (Richtlinie 2.3.10). Die Uebersicht muss alle
+     vier Rechtstexte erreichen, sie ist zugleich die Support-Adresse. */
+  try {
+    const web = legalGen.erwarteteDateien();
+    for (const [ziel, inhalt] of Object.entries(web)) {
+      if (/Zurück zur App|Back to the app/.test(inhalt)) docsVeraltet.push(ziel + ' (Rückverweis „zur App“ im Web)');
+      if (/play\.google\.com|apps\.apple\.com/.test(inhalt)) docsVeraltet.push(ziel + ' (Store-Link im Web)');
+    }
+    const uebersicht = web[require('path').join(legalGen.ZIEL, 'index.html')] || '';
+    for (const f of ['datenschutz.html', 'impressum.html', 'datenschutz-en.html', 'impressum-en.html'])
+      if (!uebersicht.includes('href="' + f + '"')) docsVeraltet.push('Übersicht ohne Verweis auf ' + f);
+    if (!/mailto:/.test(uebersicht)) docsVeraltet.push('Übersicht ohne Kontaktadresse (Support-URL)');
+  } catch (e) { /* oben schon gemeldet */ }
+
   if (docsVeraltet.length)
     E(`Webfassung veraltet – "node make-legal-pages.js" ausführen: ${docsVeraltet.join(', ')}`);
-  else O('Webfassung der Rechtstexte deckt sich mit der App');
+  else O('Webfassung der Rechtstexte (docs/rechtliches/fairmix) deckt sich mit der App');
 }
 
 /* ---------- 14. Android-Ressourcen kollisionsfrei ---------- */
@@ -554,6 +571,60 @@ if (!/blobToDataUrl/.test(js)) E('Export baut keine Daten-URI');
 if (!/subject:\s*filename/.test(js)) E('Dateiname wird dem Share-Plugin nicht als subject übergeben');
 if (/cordova-plugin-file"/.test(cfg)) E('config.xml enthält ein nicht mehr genutztes Dateisystem-Plugin');
 if (!errors.some(e => /Export|Dateiname|Dateisystem/.test(e))) O('Export teilt ausschließlich Daten-URIs');
+
+/* ---------- 15b. Namen in Gruppenzeilen behalten Platz ---------- */
+/* Seit 2.0 stehen rechts in jeder Zeile drei Sortierknoepfe und das
+   Entfernen. Eine Marke daneben (Thema im Gruppenpuzzle) liess dem Namen
+   auf dem Telefon 0 px; er brach Buchstabe fuer Buchstabe um. Marken
+   gehoeren deshalb unter den Namen – und duerfen dort nicht auf „A…“
+   gekuerzt werden (Abwehr/Angriff). Gefunden beim Erzeugen der
+   Store-Bilder fuer 2.1. */
+{
+  const vorher = errors.length;
+  if (/row\.appendChild\(el\("span",\s*\{\s*className:\s*"topic-tag"/.test(js))
+    E('Themenmarke steht neben dem Namen statt darunter – der Name wird auf dem Telefon auf 0 px gedrückt');
+  if (!/nameSpan\.appendChild\(el\("span",\s*\{\s*className:\s*"topic-tag member-position",\s*text:\s*jigsaw\.topics/.test(js))
+    E('Themenmarke im Gruppenpuzzle nicht unter dem Namen');
+  const regel = (css.match(/\.topic-tag\.member-position\s*\{([^}]*)\}/) || [])[1] || '';
+  if (!/max-width:\s*100%/.test(regel) || !/text-overflow:\s*clip/.test(regel))
+    E('.topic-tag.member-position fehlt oder kürzt Marken (max-width: 100%, text-overflow: clip nötig)');
+  if (errors.length === vorher) O('Marken unter dem Namen, ungekürzt – Namen behalten in Gruppenzeilen Platz');
+}
+
+/* ---------- 16. iOS-Kaufbruecke: Bestandsschutz und Aufrufe ---------- */
+/* Die Swift-Datei laeuft in keinem lokalen Test. Was hier steht, sind die
+   Stellen, an denen ein Versehen zahlende Altkaeufer sperrt oder die App
+   verschenkt – sie sollen nicht erst im App Store auffallen. */
+{
+  const swiftPfad = 'plugins/fairmix-store/src/ios/FairMixStore.swift';
+  const swift = fs.existsSync(swiftPfad) ? fs.readFileSync(swiftPfad, 'utf8') : '';
+  const vorher = errors.length;
+  /* Der Lite-Build (build-lite.sh) kopiert nur App und Pruefkette, kein
+     natives Plugin – Lite ist Android und hat keinen In-App-Kauf. */
+  if (istLite) O('iOS-Kaufbruecke – im Lite-Build nicht geprüft');
+  else if (!swift) E('FairMixStore.swift fehlt');
+  else {
+    /* Migrationsgrenze: alle bezahlten Builds liegen darunter. Wer sie mit
+       der Buildnummer anhebt, verschenkt Pro an jeden Neuinstallierer. */
+    const grenze = (swift.match(/firstFreeBuild\s*=\s*(\d+)/) || [])[1];
+    if (grenze !== '20000') E(`firstFreeBuild ist ${grenze || 'nicht gesetzt'}, muss 20000 bleiben (Migrationsgrenze, keine Buildnummer)`);
+    /* Stichtag fuer die Preisumstellung: muss ein gueltiger UTC-Zeitpunkt
+       sein. Ein Tippfehler liefert in Swift nil – dann griffe nur noch die
+       Buildgrenze, und Kaeufer im Umstellungsfenster saessen in der Basis. */
+    const stichtag = (swift.match(/legacyCutoff\s*=\s*ISO8601DateFormatter\(\)\.date\(from:\s*"([^"]+)"\)/) || [])[1];
+    if (!stichtag) E('legacyCutoff fehlt in FairMixStore.swift');
+    else if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(stichtag) || isNaN(Date.parse(stichtag)))
+      E(`legacyCutoff "${stichtag}" ist kein gueltiger ISO-8601-Zeitpunkt in UTC`);
+    if (!/originalPurchaseDate\s*<\s*cutoff/.test(swift)) E('legacyCutoff wird in legacy() nicht ausgewertet');
+    /* Altkauf nur aus der Produktion – die Sandbox meldet kuenstliche Werte. */
+    if (!/guard\s+app\.environment\s*==\s*\.production/.test(swift)) E('legacy() prueft die Produktionsumgebung nicht');
+    /* Jede Aktion, die die App aufruft, muss nativ existieren. */
+    const aufrufe = [...new Set([...js.matchAll(/nativeStore\('(\w+)'/g)].map(m => m[1]))];
+    const fehlend = aufrufe.filter(a => !new RegExp('@objc\\(' + a + ':\\)').test(swift));
+    if (fehlend.length) E(`index.html ruft native Aktionen ohne Swift-Gegenstueck: ${fehlend.join(', ')}`);
+  }
+  if (!istLite && errors.length === vorher) O('iOS-Kaufbruecke: Migrationsgrenze, Stichtag und Aktionen stimmig');
+}
 
 /* ---------- Ausgabe ---------- */
 console.log('\n\u2500'.repeat(1) + '─'.repeat(60));

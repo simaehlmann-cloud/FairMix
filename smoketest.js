@@ -3880,6 +3880,34 @@ checkIOS('Verspäteter Status darf erfolgreichen Kauf nicht überschreiben',()=>
   try{g('refreshEntitlement')({pro:false});g('requestStoreStatus')();g('buyPro')();callbacks[1].ok({pro:true,outcome:'verified'});callbacks[0].ok({pro:false,outcome:'none'});assert(!g('isBasic()'),'Race hat Pro gesperrt');}finally{delete ctx.cordova;}
 });
 
+checkIOS('2.1.0 (20101): Keine Kaufhinweise vor der ersten Antwort, Zwischenstand sperrt nie',()=>{
+  let callbacks=[];ctx.cordova={exec:(ok,fail,service,action)=>callbacks.push({ok,fail,action})};
+  try{
+    g("storeResolved=false;storeBusy=false;iosPro=false;applyFeatureVisibility();");
+    assert(g('isBasic()')&&$('liteUpsellRow').hidden&&$('aboutLiteRow').hidden,'Kaufhinweis vor Statusantwort');
+    g('applyCachedEntitlement')({pro:false,outcome:'cached'});assert(!g('storeResolved')&&$('liteUpsellRow').hidden,'Leerer Zwischenstand gilt als Antwort');
+    g('applyCachedEntitlement')({pro:true,outcome:'cached'});assert(!g('isBasic()'),'Zwischenstand Pro nicht übernommen');
+    g('requestStoreStatus')();callbacks[callbacks.length-1].ok({pro:false,outcome:'none'});
+    assert(g('isBasic()')&&g('storeResolved')&&!$('liteUpsellRow').hidden,'Echte Antwort überstimmt Zwischenstand nicht');
+    g('applyCachedEntitlement')({pro:true,outcome:'cached'});assert(g('isBasic()'),'Später Zwischenstand überschreibt echte Antwort');
+    g("storeResolved=false;iosPro=false;applyFeatureVisibility();");g('requestStoreStatus')();callbacks[callbacks.length-1].ok({pro:false,outcome:'none'});
+    assert(!$('liteUpsellRow').hidden,'Unveränderte Basis-Antwort zeigt den Kaufweg nicht');
+    g("storeResolved=false;applyFeatureVisibility();");g('requestStoreStatus')();callbacks[callbacks.length-1].fail('unavailable');
+    assert(g('storeResolved')&&!$('liteUpsellRow').hidden,'Ohne Antwort bleibt der Kaufweg unsichtbar');
+  }finally{delete ctx.cordova;}
+});
+check('2.1.0 (20101): Gleichnamige Aufstellungen in Automatisch und Manuell getrennt',()=>{
+  sportFixture();g("generateTeams();groups={'G1':[{name:'A',roleId:null}],'G2':[{name:'B',roleId:null}]};");
+  assert(g('storeLineup("auto","Training")'),'Auto nicht gespeichert');
+  assert(g('storeLineup("manual","Training")'),'Manuell vom gleichnamigen Auto blockiert');
+  assert(g('savedLineups.filter(x=>x.name==="Training").map(x=>x.mode).sort().join()')==='auto,manual','Modus überschrieben');
+});
+check('2.1.0 (20101): Importierte Farben begrenzt',()=>{
+  const c=g('COLOR_CHOICES[0]');const many={['x'.repeat(201)]:c};for(let i=0;i<400;i++)many['T'+i]=c;
+  const out=g('cleanColors')({manual:many,auto:{}});
+  assert(Object.keys(out.manual).length===300&&!Object.keys(out.manual).some(k=>k.length>200),'Farbimport nicht gekappt');
+});
+
 /* ================= FairMix 2.1: Sport ================= */
 function sportFixture(){
   g("appProfile='sport';originalNames=['A','B','C','D','E','F','G','H'];presentNames=[...originalNames];absentNames=[];groups={};teams=[];teamNames=[];jigsaw=null;resetSportData();pairHistory={};pairRules={together:[],apart:[]};fixedPersons=[];levels={};levelMode='off';features.roles=false;features.fixed=false;features.rules=false;features.levels=false;features.partners=false;undoStack=[];");

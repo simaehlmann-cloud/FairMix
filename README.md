@@ -2,7 +2,12 @@
 
 Faire Gruppen und Teams für Schule, Sport und Freizeit. Android und iOS (Cordova) sowie PWA. Die Gruppeneinteilung funktioniert offline, ohne Konto, Werbung oder Tracking. Nur Kauf- und Bewertungsfunktionen nutzen die offiziellen Store-Dienste.
 
-**FairMix 2.1.0: Siehe [TESTFLIGHT-2.1.md](TESTFLIGHT-2.1.md). Die Kaufmigration ist in [TESTFLIGHT-2.0.md](TESTFLIGHT-2.0.md) dokumentiert.**
+**FairMix 2.1.0 (Build 20101): Siehe [TESTFLIGHT-2.1.md](TESTFLIGHT-2.1.md). Die Kaufmigration ist in [TESTFLIGHT-2.0.md](TESTFLIGHT-2.0.md) dokumentiert.**
+
+Das Repo ist privat. Datenschutzerklärung und Impressum stehen öffentlich unter
+<https://simaehlmann-cloud.github.io/rechtliches/fairmix/> (Repo `simaehlmann-cloud.github.io`).
+Quelle dafür ist `docs/rechtliches/fairmix/`, erzeugt mit `node make-legal-pages.js`
+und von Hand dorthin kopiert.
 
 ## Dateistruktur
 
@@ -17,7 +22,11 @@ icon-192.png                   192×192
 icon-maskable-512.png          512×512, maskable (PWA)
 config.xml                     Cordova-Konfiguration
 res/android/                   adaptive Icons je Bildschirmdichte + colors.xml
-.github/workflows/android.yml  Build (Debug-APK immer, signiertes AAB mit Keystore)
+.github/workflows/android.yml  Android-Build Pro, nur von Hand (signiertes APK + AAB)
+.github/workflows/ios.yml      iOS-Build + Upload zu App Store Connect, nur von Hand
+.github/workflows/store-bilder.yml  Store-Screenshots, nur von Hand
+plugins/fairmix-store/         natives Plugin (StoreKit, Bewertung, Zwischenablage)
+make-legal-pages.js            Webfassung der Rechtstexte -> docs/rechtliches/fairmix/
 validate.js                    statische Prüfung
 smoketest.js                   Ablauftest gegen eine DOM-Nachbildung
 ```
@@ -36,8 +45,12 @@ Der iOS-Workflow nutzt Xcode 27, Cordova iOS 8.2.0 und das lokale Plugin `plugin
 
 ### Android
 
-Der Workflow läuft bei jedem Push auf `main`. Er erzeugt immer ein Debug-APK.
-Sobald die vier Secrets hinterlegt sind, kommt zusätzlich ein signiertes AAB dazu:
+Alle Workflows laufen nur von Hand: **Actions → Workflow wählen → Run workflow**.
+Gebaut wird nur, wenn ein Update in die Play Console bzw. zu App Store Connect geht
+(privates Repo: Freikontingent 12 $/Monat ≈ 2.000 Linux- oder ≈ 190 macOS-Minuten,
+Artefaktspeicher 500 MB – deshalb kurze Aufbewahrung, APK 3 Tage, AAB 7 Tage, IPA 3 Tage).
+
+Mit den vier Secrets entstehen signiertes APK und AAB; ohne Keystore nur ein Debug-APK:
 
 | Secret | Inhalt |
 |---|---|
@@ -100,12 +113,14 @@ Anzeigename, Service-Worker-Cache und Icons. Alles andere wird kopiert.
 `make-lite-icons.py` setzt das LITE-Band auf die vorhandenen Icons – es braucht
 Pillow (`pip install Pillow`).
 
-Der GitHub-Workflow baut beide Fassungen als Matrix. Die Artefakte heißen
-`FairMix-pro-…` und `FairMix-lite-…`.
+Lite ist nicht veröffentlicht und seit 2.1.0 (Build 20101) aus dem Android-Workflow
+genommen. `build-lite.sh`, die Secrets `ANDROID_LITE_…` und der Lite-Lauf des
+Smoketests bleiben. Für eine spätere Veröffentlichung den Matrix-Zweig aus der
+Git-Historie (Stand Build 20100) zurückholen.
 
 **Reihenfolge:** Erst Pro veröffentlichen, dann Lite. Der Umstiegsknopf in
 Lite öffnet den Store-Eintrag von Pro – vorher zeigt er ins Leere.
 
 ## Version
 
-2.1.0 (versionCode 20100)
+2.1.0 (versionCode 20101)

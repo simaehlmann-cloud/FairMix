@@ -12,6 +12,13 @@ import Cordova
 class FairMixStore: CDVPlugin {
     private let productID = "de.fairmix.app.pro"
     private let firstFreeBuild = 20000
+    // Price switch safety net. Apple cannot change the price together with
+    // a release; a price change may need up to 24 h to reach every region.
+    // Whoever downloaded the app before this moment (production only) paid
+    // for it or got it during the switch and keeps the full version.
+    // Set to the day AFTER the planned release + price switch. Never move it
+    // later once released: every download before it is a permanent Pro.
+    private let legacyCutoff = ISO8601DateFormatter().date(from: "2026-12-18T00:00:00Z")
     private let cacheKey = "fairmix.store.verifiedEntitlement.v1"
     private var updates: Task<Void, Never>?
     private var observer: String?
@@ -39,7 +46,9 @@ class FairMixStore: CDVPlugin {
         guard app.environment == .production,
               app.bundleID == Bundle.main.bundleIdentifier,
               let build = buildMajor(app.originalAppVersion) else { return false }
-        return build < firstFreeBuild
+        if build < firstFreeBuild { return true }
+        if let cutoff = legacyCutoff, app.originalPurchaseDate < cutoff { return true }
+        return false
     }
 
     @MainActor private func resolve(refresh: Bool = false) async -> [String: Any] {
@@ -78,6 +87,12 @@ class FairMixStore: CDVPlugin {
         return ["pro": false, "outcome": "none"]
     }
 
+    // Fast path for app start: the last VERIFIED state, without waiting for
+    // StoreKit. JS only uses it to avoid briefly showing the basic version
+    // to paying users; the full status call follows right after and wins.
+    @objc(cached:) func cachedStatus(_ command: CDVInvokedUrlCommand) {
+        Task { @MainActor in self.send(command, ["pro": self.cached(), "outcome": "cached"]) }
+    }
     @objc(status:) func status(_ command: CDVInvokedUrlCommand) {
         Task { @MainActor in self.send(command, await self.resolve()) }
     }
@@ -157,7 +172,7 @@ class FairMixStore: CDVPlugin {
     @objc(review:) func review(_ command: CDVInvokedUrlCommand) {
         Task { @MainActor in
             guard let scene = UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene}).first(where: {$0.activationState == .foregroundActive}) else { self.fail(command,"no-active-scene"); return }
-            SKStoreReviewController.requestReview(in:scene)
+            AppStore.requestReview(in: scene)
             self.send(command,["requested":true])
         }
     }

@@ -4,8 +4,9 @@
 
 - Basis: GitHub `main` (Tree/Commit-Referenz des Abgleichs: `2ac8fdc402f6efb71e1fdcb34e6835843638518e`), FairMix 2.0.0 einschließlich erfolgreichem iOS-Buildfix 01. `FairMixStore.swift` hat weiterhin die Git-Blob-Prüfsumme `978aec17c1de8e424835662429c7fb8012bdf51b`.
 - Das Update-ZIP enthält nur neue und geänderte Dateien, direkt relativ zum Repository-Stamm. Entpacken, Dateien ersetzen, committen. Kein manueller Eingriff in native Plugins, Workflows oder Secrets erforderlich. Das Komplett-ZIP enthält den aktualisierten Quellstand inklusive Buildfix.
-- App-Version `2.1.0`; iOS-Build `20100`; Android-VersionCode `20100`. Wenn diese Buildnummer inzwischen belegt ist, nur die Buildnummern in `config.xml` erhöhen. Die ursprüngliche Migrationsgrenze `firstFreeBuild = 20000` in der nativen StoreKit-Datei NICHT erhöhen.
-- GitHub Actions führt Prüfungen und Builds auf Push aus. Für den eigentlichen TestFlight-Upload den Workflow **Build FairMix (iOS)** manuell über **Run workflow** auslösen (bei unverändert gültigen Secrets). Ein grüner Push-Build ist nicht gleichbedeutend mit einem Apple-Upload.
+- App-Version `2.1.0`; iOS-Build `20101`; Android-VersionCode `20101` (20100 ist durch den ersten TestFlight-Upload verbraucht). Wenn eine Buildnummer belegt ist, nur die Buildnummern in `config.xml` erhöhen. Die Migrationsgrenze `firstFreeBuild = 20000` in der nativen StoreKit-Datei NICHT erhöhen – `validate.js` prüft das.
+- Neu in 20101: Stichtag `legacyCutoff` (18.12.2026, 00:00 UTC) in `FairMixStore.swift`. Wer die App vorher geladen hat, behält die Vollversion – auch wer im Umstellungsfenster 2.1.0 noch bezahlt hat. Siehe AENDERUNGEN.md.
+- Alle Workflows laufen nur noch manuell. Für den TestFlight-Upload **Actions → Build FairMix (iOS) → Run workflow** (Haken „Nach App Store Connect hochladen“ gesetzt lassen). Für die Play Console **Build FairMix (Android) → Run workflow**, danach das AAB aus den Artefakten laden (7 Tage aufbewahrt).
 - App Store Connect: bestehende App und bestehendes IAP `de.fairmix.app.pro` beibehalten; Preis und Veröffentlichung noch nicht ändern. Kein neues Produkt anlegen. Vor der finalen Einreichung Screenshot/Prüfanmerkungen mit der tatsächlichen Version aktualisieren.
 
 ## Neu und bewusst festgelegt

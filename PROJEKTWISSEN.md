@@ -1,4 +1,4 @@
-# FairMix – Projektwissen, Stand 1.23.0
+# FairMix – Projektwissen, Stand 2.1.0 (Build 20101)
 
 Das ist der **Pro-Stand**. Die Lite-Fassung wird daraus erzeugt und nie
 getrennt gepflegt (`build-lite.sh`).
@@ -47,7 +47,11 @@ aus `colors.xml` (`fairmix_icon_background`, #f4f8fc).
 
 ## Stand
 
-- Version 1.23.0, versionCode 12300, ios-CFBundleVersion 12300, Service-Worker-Cache `fairmix-1.23.0`
+- Version 2.1.0, versionCode 20101, ios-CFBundleVersion 20101, Service-Worker-Cache `fairmix-2.1.0`
+- iOS ab 2.1.0: kostenloser Download, Vollversion per In-App-Kauf `de.fairmix.app.pro`
+  (nicht verbrauchbar). Altkäufer: ursprünglicher Build < 20000 (`firstFreeBuild`)
+  oder Download vor `legacyCutoff` (18.12.2026, 00:00 UTC). Google Play bleibt Kauf-App.
+- Builds nur von Hand (Actions → Run workflow); Lite nicht im Workflow
   (Der Cache-Name trägt die Version; validate.js erzwingt das.)
 - Paketkennung Pro: `de.fairmix.app`   Lite: `de.fairmix.lite`
 - 259 Smoketests (Pro und Lite aus einer Quelle), Validator, Stresstest
@@ -58,12 +62,22 @@ aus `colors.xml` (`fairmix_icon_background`, #f4f8fc).
 
 ## Rechtstexte im Web
 
-`docs/` wird von GitHub Pages ausgeliefert und liefert die URL für den
-Play-Store-Eintrag. Der Inhalt entsteht aus `datenschutz.html` und
-`impressum.html` über `node make-legal-pages.js`; `validate.js` erzeugt
-dieselben Dateien im Speicher und vergleicht. Wer einen Rechtstext
-ändert und das Skript vergisst, fällt durch die Prüfkette.
-Einstellung: Settings → Pages → Branch `main`, Ordner `/docs`.
+Seit 2.1.0 (Build 20101) ist das FairMix-Repo privat; GitHub Pages läuft im
+kostenlosen Konto nur aus öffentlichen Repos. Die Webfassung liegt deshalb im
+öffentlichen Repo `simaehlmann-cloud.github.io` unter `rechtliches/fairmix/`
+(Wurzel-`index.html`, `.well-known/` und `.nojekyll` dort nie anfassen):
+
+    https://simaehlmann-cloud.github.io/rechtliches/fairmix/                  Support-URL / Website
+    https://simaehlmann-cloud.github.io/rechtliches/fairmix/datenschutz.html  Datenschutz-URL
+
+`node make-legal-pages.js` erzeugt den Ordner `docs/rechtliches/fairmix/` aus
+den Rechtstexten der App (einzige Quelle); er wird von Hand ins Startseiten-Repo
+kopiert. `validate.js` erzeugt dieselben Dateien im Speicher und vergleicht.
+Wer einen Rechtstext ändert und das Skript oder das Kopieren vergisst, zeigt
+im Store etwas anderes als in der App.
+
+Alte Adresse (bis alle Stores umgestellt sind): `…github.io/FairMix/fairmix/…`
+aus `docs/fairmix/`. Danach löschen und Pages abschalten.
 
 ## Offen
 

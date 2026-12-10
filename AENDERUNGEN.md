@@ -1,3 +1,57 @@
+# FairMix 2.1.0 (Build 20101) – Preisumstellung abgesichert, Rechtstexte umgezogen, Builds nur noch von Hand
+
+versionCode 20101, ios-CFBundleVersion 20101, App-Version und Cache-Name bleiben 2.1.0
+(20100 ist mit dem ersten TestFlight-Upload verbraucht; 2.1.0 war noch nicht im Store).
+Validator, Smoketest (292 Abläufe, 3 neu), Stresstest grün; alle neuen Prüfungen mutationsgeprüft.
+
+**Käufer im Umstellungsfenster wären in der Basisversion gelandet.** Apple koppelt den
+Preis nicht an eine Version, und eine Preisänderung braucht bis zu 24 Stunden, bis sie
+überall gilt. Wer in dieser Zeit 2.1.0 noch für 1,99 € lädt, hat als ursprüngliche
+Version 20100/20101 – über der Migrationsgrenze 20000. Neu: `legacyCutoff` in
+`FairMixStore.swift`. Wer die App (Produktion, verifiziert) vor dem 18.12.2026,
+00:00 UTC geladen hat, behält die Vollversion. Kostenlose Downloads bis zu diesem
+Zeitpunkt bekommen sie ebenfalls – bewusst in Kauf genommen und auf wenige Tage begrenzt.
+Den Stichtag nach der Veröffentlichung nie nach hinten schieben.
+`validate.js` prüft: Migrationsgrenze bleibt 20000, Stichtag ist gültiges UTC-Datum
+und wird ausgewertet, Altkauf nur aus der Produktion, jede native Aktion der App
+existiert in Swift.
+
+**Zahlende Nutzer sahen beim Start kurz die Basisversion.** `iosPro` beginnt mit
+`false`, die StoreKit-Prüfung dauert. Neu: Die App fragt beim Start zuerst den nativ
+gespeicherten, verifizierten Stand ab (`cached`) und zeigt Kaufhinweise erst, wenn
+StoreKit geantwortet hat oder nicht antworten kann. Der Zwischenstand kann nur
+freischalten, nie sperren, und überschreibt keine spätere echte Antwort.
+
+**Gruppenpuzzle: Namen brachen auf dem Telefon Buchstabe für Buchstabe um.** In den
+Stammgruppen stand das Thema neben dem Namen; mit den Sortierknöpfen aus 2.0 blieben
+dem Namen 0 px. Das Thema steht jetzt unter dem Namen. Gefunden beim Erzeugen der
+Store-Bilder.
+
+**Positionen wurden auf „A…“ gekürzt** (Abwehr und Angriff nicht zu unterscheiden).
+Die Regel für `.member-position` verlor gegen die spätere `.topic-tag`-Regel. Jetzt
+mit doppelter Klasse. `validate.js` prüft beides.
+
+Kleinigkeiten: Importierte Teamfarben begrenzt (300 Einträge, Schlüssel ≤ 200 Zeichen).
+Gleichnamige Aufstellungen in „Automatisch“ und „Manuell“ überschreiben sich nicht
+mehr gegenseitig. Bewertungsabfrage über `AppStore.requestReview(in:)` statt der seit
+iOS 18 veralteten `SKStoreReviewController`-Variante.
+
+**Rechtstexte im Web umgezogen** (Repo wird privat). `make-legal-pages.js` schreibt
+nach `docs/rechtliches/fairmix/` mit eigener Übersichtsseite (= Support-URL);
+„Zur Übersicht“ zeigt auf `index.html`. Neue Adressen:
+`https://simaehlmann-cloud.github.io/rechtliches/fairmix/` und
+`…/rechtliches/fairmix/datenschutz.html`. `docs/fairmix/` und `docs/index.html`
+bleiben vorerst liegen – darüber läuft die alte Adresse, bis alle Stores umgestellt sind.
+
+**Workflows nur noch von Hand.** iOS: unsignierter Probebuild nur ohne Zertifikat
+(`HAT_ZERTIFIKAT`), Upload abschaltbar, IPA 3 Tage. Android: nur noch Pro (Lite aus
+dem Workflow genommen, Skripte bleiben), Debug-APK nur ohne Keystore, APK 3 / AAB
+7 Tage. Store-Bilder: Actions auf v5/v6 (Node 24), Play-Satz jetzt für Pro mit
+Telefon, 7"- und 10"-Tablet, neue Sport-Motive (Positionen und Farben, Intervalltimer,
+Kader).
+
+---
+
 # FairMix 2.1.0 – Mannschaftssport (Build 20100)
 
 - Optionale Spielerpositionen und positionsbasierte Einteilung mit Priorität für Torhüter; bestehende Regeln, Sperren und Stufen bleiben vorrangig.

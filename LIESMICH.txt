@@ -1,40 +1,40 @@
-FairMix Pro 1.22.1a – Sammel-Update
-===================================
-index.html ist UNVERAENDERT.
+FairMix 2.1.0 (Build 20101) – Update-Paket
+==========================================
+Nur geaenderte und neue Dateien. Pfade im ZIP = Pfade im Repo.
+Hochladen ueber "Add files via upload" – den ENTPACKTEN Inhalt in das
+Upload-Feld ziehen, damit die Ordner erhalten bleiben.
 
-NEU ins Repo legen
-  make-legal-pages.js
-  docs/            (ganzer Ordner, enthaelt auch die leere .nojekyll)
+GEAENDERT
+  index.html, config.xml
+  validate.js, smoketest.js, store-bilder.js, make-legal-pages.js
+  README.md, PROJEKTWISSEN.md, AENDERUNGEN.md, TESTFLIGHT-2.1.md, LIESMICH.txt
+  plugins/fairmix-store/src/ios/FairMixStore.swift
+  .github/workflows/ios.yml
+  .github/workflows/android.yml
+  .github/workflows/store-bilder.yml
 
-ERSETZEN (gleicher Name, ueberschreiben)
-  android.yml      -> .github/workflows/android.yml
-  validate.js
-  smoketest.js
-  sw.js
-  build-lite.sh
-  AENDERUNGEN.md
-  PROJEKTWISSEN.md
+NEU
+  STORE-TEXTE-2.1.md   (Store-Texte, Neues, Pruefnotizen)
+  ABLAUF-2.1.md        (Reihenfolge Veroeffentlichung und Repo privat)
+  docs/rechtliches/fairmix/index.html
+  docs/rechtliches/fairmix/datenschutz.html
+  docs/rechtliches/fairmix/impressum.html
+  docs/rechtliches/fairmix/datenschutz-en.html
+  docs/rechtliches/fairmix/impressum-en.html
+
+NICHT LOESCHEN (noch nicht!)
+  docs/fairmix/ und docs/index.html – darueber laeuft die alte
+  Datenschutz-Adresse, solange 1.23.4 im App Store steht und die
+  Play Console noch die alte Adresse hat.
+
+LOESCHEN (in GitHub: Datei oeffnen -> Papierkorb-Symbol -> Commit)
+  AENDERUNGEN-entwurf.md   (alter Entwurf von 1.22.2, ueberholt)
 
 ACHTUNG
-  1) android.yml liegt im Repo unter .github/workflows/ , nicht im Wurzel-
-     verzeichnis. Alle anderen Dateien kommen ins Wurzelverzeichnis.
-  2) docs/.nojekyll ist leer und faengt mit einem Punkt an. Viele Entpacker
-     blenden sie aus. Nach dem Push pruefen, dass sie im Repo liegt.
-  3) sw.js und build-lite.sh gehoeren zusammen. Einzeln ersetzt bekaeme der
-     Lite-Build denselben Cache-Namen wie Pro.
+  .github/workflows/ ist ein versteckter Ordner. Pruefen, dass die drei
+  Workflow-Dateien danach dort liegen und nicht im Wurzelverzeichnis.
 
-DANACH GITHUB PAGES EINSCHALTEN
-  Settings -> Pages -> Deploy from a branch -> Branch main, Ordner /docs
-
-URL fuer die Play Console (BENUTZERNAME und REPO ersetzen):
-  https://BENUTZERNAME.github.io/REPO/fairmix/datenschutz.html
-
-LOKAL PRUEFEN (optional)
-  node make-legal-pages.js
-  node validate.js && node smoketest.js && node stresstest.js
-  ./build-lite.sh
-Erwartet: "Alle Pruefungen bestanden" / "249 Ablaeufe fehlerfrei"
-
-MERKSATZ
-  Nach jeder Aenderung an datenschutz.html oder impressum.html:
-  node make-legal-pages.js
+PRUEFEN (optional, lokal)
+  node validate.js        -> "Alle Pruefungen bestanden"
+  node smoketest.js       -> "292 Ablaeufe fehlerfrei"
+  node stresstest.js      -> "Regeln halten auch mit Stufenmischung"

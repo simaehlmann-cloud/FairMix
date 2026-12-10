@@ -2,15 +2,16 @@
  *
  *     npm install --no-save playwright
  *     npx playwright install chromium
- *     node store-bilder.js            die vier Apple-Saetze
- *     node store-bilder.js --play     der Play-Satz (im lite/-Ordner)
+ *     node store-bilder.js            Apple: iPhone und iPad, je de/en
+ *     node store-bilder.js --play     Google Play (Pro): Telefon, 7"- und 10"-Tablet, je de/en
  *
- * Ergebnis: store-bilder/ mit vier Saetzen zu je fuenf Bildern.
+ * Ergebnis in store-bilder/:
  *
- *     ios-iphone-de/  1..5.png     1290 x 2796
- *     ios-iphone-en/  1..5.png     1290 x 2796
- *     ios-ipad-de/    1..5.png     2048 x 2732
- *     ios-ipad-en/    1..5.png     2048 x 2732
+ *     ios-iphone-de|en/     01..09.png   1290 x 2796
+ *     ios-ipad-de|en/       01..09.png   2048 x 2732
+ *     play-phone-de|en/     01..08.png   1080 x 1920
+ *     play-tablet7-de|en/   01..08.png   1200 x 1920
+ *     play-tablet10-de|en/  01..08.png   1600 x 2560
  *
  * Warum ueberhaupt automatisch: Von Hand sind das zwanzig Durchgaenge
  * durch die DevTools, jeder mit derselben Fehlerquelle (DPR steht nicht
@@ -31,12 +32,12 @@ const http = require('http');
 let chromium;
 try {
   ({ chromium } = require('playwright'));
-} catch (e) {
+} catch (e) { try { ({ chromium } = require('playwright-core')); } catch (_) {
   console.error('playwright fehlt. Einmalig:');
   console.error('  npm install --no-save playwright');
   console.error('  npx playwright install chromium');
   process.exit(1);
-}
+} }
 
 const PORT = 8766;
 const ZIEL = 'store-bilder';
@@ -62,16 +63,22 @@ const GERAETE = [
 
 const SPRACHEN = ['de', 'en'];
 
-/* --play erzeugt den Satz fuer Google Play statt der Apple-Saetze.
-   Aufzurufen im Ordner der Lite-Fassung, damit der Titel "FairMix Lite"
-   auf den Bildern steht und keine gesperrte Funktion darauf zu sehen ist. */
+/* --play erzeugt die Saetze fuer Google Play (FairMix Pro, Telefon und
+   Tablets) statt der Apple-Saetze. Im Wurzelverzeichnis aufrufen. */
 const NUR_PLAY = process.argv.includes('--play');
 
 /* Play verlangt 320 bis 3840 Pixel Kantenlaenge und ein Verhaeltnis
    zwischen 16:9 und 9:16. 360 x 640 CSS-Pixel bei dreifacher Dichte
    ergeben 1080 x 1920 - das Mass eines gewoehnlichen Android-Telefons,
    und die App zeichnet ihr Telefon-Layout statt des Breitbilds. */
-const PLAY_GERAET = { name: 'play-phone', css: { width: 360, height: 640 }, dichte: 3 };
+const PLAY_GERAETE = [
+  { name: 'phone',     css: { width: 360, height: 640  }, dichte: 3 },   // 1080 x 1920
+  /* Tablets: Play zeigt eigene Bildreihen fuer 7- und 10-Zoll-Geraete.
+     600 bzw. 800 CSS-Pixel Breite sind die ueblichen Android-Tablet-Breiten,
+     die App zeichnet dort ihr Tablet-Layout. */
+  { name: 'tablet7',   css: { width: 600, height: 960  }, dichte: 2 },   // 1200 x 1920
+  { name: 'tablet10',  css: { width: 800, height: 1280 }, dichte: 2 }    // 1600 x 2560
+];
 
 /* Jede Aufnahme laeuft im Seitenkontext. "tun" baut die Ansicht auf,
    "pruefen" nennt ein Element, das danach sichtbar sein MUSS. Fehlt es,
@@ -105,6 +112,13 @@ const MOTIVE = [
         const feld = document.getElementById('teamCount');
         if (feld) { feld.value = '4'; feld.dispatchEvent(new Event('input')); }
         generateTeams();
+      },
+      /* Die Teams stehen unter den Einstellungen. Ohne Scrollen zeigte das
+         Bild nur Eingabefelder und Regeln – die eigentliche Einteilung lag
+         unterhalb des sichtbaren Bereichs. */
+      () => {
+        const t = document.getElementById('teamsContainer');
+        if (t) { t.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }
       }
     ]
   },
@@ -131,7 +145,9 @@ const MOTIVE = [
       () => {
         const ta = document.getElementById('jigsawTopics');
         if (ta) {
-          ta.value = 'Photosynthese\nZellatmung\nEnzyme\nStoffwechsel';
+          ta.value = currentLang === 'en'
+            ? 'Photosynthesis\nRespiration\nEnzymes\nMetabolism'
+            : 'Photosynthese\nZellatmung\nEnzyme\nStoffwechsel';
           ta.dispatchEvent(new Event('input'));
         }
         generateJigsaw();
@@ -152,7 +168,9 @@ const MOTIVE = [
       () => {
         const ta = document.getElementById('jigsawTopics');
         if (ta) {
-          ta.value = 'Photosynthese\nZellatmung\nEnzyme\nStoffwechsel';
+          ta.value = currentLang === 'en'
+            ? 'Photosynthesis\nRespiration\nEnzymes\nMetabolism'
+            : 'Photosynthese\nZellatmung\nEnzyme\nStoffwechsel';
           ta.dispatchEvent(new Event('input'));
         }
         generateJigsaw();
@@ -238,7 +256,76 @@ const MOTIVE = [
   }
 ];
 
-/* Die sechs Motive fuer den Play-Eintrag, in der Reihenfolge der
+/* Sport-Motive fuer 2.1. Die Beispielmannschaft bringt vier Torhueter mit;
+   die uebrigen Positionen setzt dieselbe Funktion, die auch die Auswahl in
+   "Spieler verwalten" aufruft. */
+function positionenSetzen() {
+  ['Emil','Noah','Paul','Leon','Mia'].forEach(n => setPosition(n, 'posDEF'));
+  ['Emma','Lina','Lea','Ida','Hannah','Nele'].forEach(n => setPosition(n, 'posMID'));
+  ['Luca','Oskar','Ella','Anna','Max'].forEach(n => setPosition(n, 'posATT'));
+}
+function teamsMitFarben() {
+  const feld = document.getElementById('teamCount');
+  if (feld) { feld.value = '4'; feld.dispatchEvent(new Event('input')); }
+  generateTeams();
+  ['#d34d4d', '#2878d0', '#d5a31d', '#32955a'].forEach((c, i) => setTeamColor('auto', i, c));
+}
+const SPORT_MOTIVE = [
+  {
+    datei: 'teams-positionen',
+    was: 'Teams mit Positionen und Leibchenfarben',
+    pruefen: '#teamsContainer .member-position',
+    sport: true,
+    schritte: [
+      positionenSetzen,
+      () => { showPage('pageTeams'); chooseTeamMode('auto'); },
+      teamsMitFarben,
+      () => {
+        const t = document.getElementById('teamsContainer');
+        if (t) { t.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }
+      }
+    ]
+  },
+  {
+    datei: 'intervalltimer',
+    was: 'Präsentation mit Intervalltimer',
+    pruefen: '#intervalFields:not([hidden])',
+    sport: true,
+    schritte: [
+      positionenSetzen,
+      () => { showPage('pageTeams'); chooseTeamMode('auto'); },
+      teamsMitFarben,
+      () => { openPresentation('auto'); },
+      () => { toggleTimerPanel(); },
+      () => { toggleIntervalMode(); },
+      () => {
+        document.getElementById('intervalWork').value = '40';
+        document.getElementById('intervalRest').value = '20';
+        document.getElementById('intervalRounds').value = '8';
+        applyIntervalSettings();
+        startTimer();
+      }
+    ],
+    warten: 1500
+  },
+  {
+    datei: 'kader',
+    was: 'Kader mit Positionen, Stufen und Anwesenheit',
+    pruefen: '#nameList .sport-position-picker',
+    sport: true,
+    schritte: [
+      positionenSetzen,
+      () => { showPage('pageNames'); markAbsent('Paul'); },
+      () => {
+        const l = document.getElementById('nameList');
+        if (l) { l.scrollIntoView({ block: 'start' }); window.scrollBy(0, -110); }
+      }
+    ]
+  }
+];
+
+/* Derzeit ungenutzt: die Motive fuer einen spaeteren Lite-Eintrag.
+   Die sechs Motive fuer den Play-Eintrag, in der Reihenfolge der
    Store-Seite. Nur Ansichten, die es in Lite wirklich gibt: alles aus
    LITE_LOCKED (Rollen, Regeln, Stufen, Puzzle, Aufgaben, Klassen) bleibt
    draussen, sonst zeigt der Eintrag Funktionen hinter der Bezahlschranke. */
@@ -365,22 +452,31 @@ function server() {
   }
 
   const srv = await server();
-  const browser = await chromium.launch();
+  /* CHROME_PATH: ein vorhandenes Chrome statt des von Playwright
+     heruntergeladenen Chromium (z. B. /usr/bin/google-chrome). */
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   let anzahl = 0;
   const fehler = [];
 
-  const geraete = NUR_PLAY ? [PLAY_GERAET] : GERAETE;
-  // Store slots: balanced mix of sport and school. Pro screenshots show
-  // the real unlocked experience; label those features as Pro in metadata.
-  const sport = (m,n) => ({...m,datei:n+'-sport-'+m.datei,was:'Sport – '+m.was,sport:true});
-  const school = (m,n) => ({...m,datei:n+'-schule-'+m.datei});
-  const motive = NUR_PLAY
-    ? [...PLAY_MOTIVE,sport(PLAY_MOTIVE[4],7),sport(PLAY_MOTIVE[1],8)]
-    : [sport(MOTIVE[0],0),sport(MOTIVE[1],1),school(MOTIVE[1],2),sport(MOTIVE[7],3),school(MOTIVE[2],4),sport(MOTIVE[8],5),school(MOTIVE[3],6),sport(MOTIVE[9],7),school(MOTIVE[5],8),school(MOTIVE[6],9)];
+  const geraete = NUR_PLAY ? PLAY_GERAETE : GERAETE;
+  /* Reihenfolge der Store-Seite: die ersten drei Bilder erscheinen in der
+   Suche. Sport (neu in 2.1) und Schule im Wechsel. Die Bilder zeigen die
+   Vollversion; im App Store steht deshalb in der Beschreibung, welche
+   Funktionen der In-App-Kauf freischaltet (Richtlinie 2.3.2). Play bleibt
+   Kauf-App – dort ist alles enthalten. Apple nimmt bis zu zehn Bilder,
+   Play bis zu acht je Geraeteklasse. Die Startseite fehlt bewusst: Sie
+   zeigt den Titel "FairMix Pro", den kostenlose iOS-Nutzer so nicht sehen. */
+  const sport = (m,n) => ({...m,datei:String(n).padStart(2,'0')+'-sport-'+m.datei,was:'Sport – '+m.was,sport:true});
+  const school = (m,n) => ({...m,datei:String(n).padStart(2,'0')+'-schule-'+m.datei});
+  const apple = [sport(SPORT_MOTIVE[0],1),sport(SPORT_MOTIVE[1],2),school(MOTIVE[1],3),sport(SPORT_MOTIVE[2],4),school(MOTIVE[2],5),school(MOTIVE[3],6),school(MOTIVE[9],7),school(MOTIVE[5],8),school(MOTIVE[6],9)];
+  const motive = NUR_PLAY ? apple.slice(0, 8) : apple;
 
   for (const g of geraete) {
     for (const sprache of SPRACHEN) {
       const ordner = path.join(ZIEL, `${NUR_PLAY ? 'play' : 'ios'}-${g.name}-${sprache}`);
+      /* Alte Bilder weg: sonst mischen sich Dateien eines frueheren Laufs
+         mit anderer Nummerierung unter den neuen Satz. */
+      fs.rmSync(ordner, { recursive: true, force: true });
       fs.mkdirSync(ordner, { recursive: true });
 
       /* Erwartete Dateigroesse in echten Pixeln. */

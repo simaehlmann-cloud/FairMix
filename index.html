@@ -379,7 +379,10 @@ body.dark-mode .task-display { color: #ffc56b; }
 .role-select.sport-color-picker { width: auto; max-width: 100%; margin-top: 0; }
 .role-select.sport-position-picker { display: block; width: auto; max-width: 100%; margin-top: 4px; }
 .groupBox ul, .teamBox ul { padding-inline-start: 0; }
-.member-position { display: block; width: fit-content; max-width: 100%; margin-top: 3px; white-space: normal; }
+/* Doppelte Klasse, damit die Regel vor .topic-tag (weiter unten, gleiche
+   Spezifitaet) gewinnt. Sonst kappt dessen max-width: 45% die Position auf
+   „A…“ – Abwehr und Angriff waeren nicht zu unterscheiden. */
+.topic-tag.member-position { display: block; width: fit-content; max-width: 100%; margin-top: 3px; white-space: normal; overflow: visible; text-overflow: clip; }
 #intervalFields label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; max-width: 130px; }
 #intervalFields input { width: 100%; min-width: 0; box-sizing: border-box; }
 .draw-toggle {
@@ -1249,12 +1252,17 @@ const IS_LITE = false;
 const IOS_FREEMIUM = false;
 let iosPro = false;
 let storeBusy = false;
+/* iOS: true, sobald eine echte Antwort von StoreKit vorliegt (oder keine
+   kommen kann). Vorher zeigt die App keine Basis-Hinweise – sonst sähen
+   zahlende Nutzer beim Start kurz die Kaufaufforderung. */
+let storeResolved = false;
 let storeInteractionAt = 0;
 let storeEpoch = 0;
 let lastManualReviewSignature = null;
 let storePrice = '';
 let appProfile = 'school';
 function isBasic() { return IS_LITE || (IOS_FREEMIUM && !iosPro); }
+function basicHints() { return isBasic() && (!IOS_FREEMIUM || storeResolved); }
 function isSport() { return appProfile === 'sport'; }
 function localGet(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (_) { return fallback; } }
 function localPut(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
@@ -2207,7 +2215,7 @@ const COLOR_CHOICES = ['#2878d0','#d34d4d','#32955a','#d5a31d','#e17d29','#8a61c
 function sportPro(){return isSport() && !isBasic();}
 function positionOf(name){return Object.prototype.hasOwnProperty.call(positions,name) && POSITION_KEYS.includes(positions[name]) ? positions[name] : '';}
 function cleanPositions(value){return Object.assign(Object.create(null),Object.fromEntries(originalNames.filter(n=>value && Object.prototype.hasOwnProperty.call(value,n)&&POSITION_KEYS.includes(value[n])).map(n=>[n,value[n]])));}
-function cleanColors(value){const out={manual:{},auto:{}}; for(const mode of ['manual','auto']) if(value && value[mode] && typeof value[mode]==='object') out[mode]=Object.fromEntries(Object.entries(value[mode]).filter(([k,v])=>COLOR_CHOICES.includes(v)&&!['__proto__','constructor','prototype'].includes(k)));return out;}
+function cleanColors(value){const out={manual:{},auto:{}}; for(const mode of ['manual','auto']) if(value && value[mode] && typeof value[mode]==='object') out[mode]=Object.fromEntries(Object.entries(value[mode]).filter(([k,v])=>k.length<=200&&COLOR_CHOICES.includes(v)&&!['__proto__','constructor','prototype'].includes(k)).slice(0,300));return out;}
 function cleanLineups(value){return Array.isArray(value)?value.filter(x=>x&&typeof x.name==='string'&&['manual','auto'].includes(x.mode)&&Array.isArray(x.cards)).slice(0,10).map(x=>({name:x.name.slice(0,40),mode:x.mode,cards:x.cards.slice(0,300).filter(c=>c&&typeof c.title==='string'&&Array.isArray(c.members)).map(c=>({title:c.title.slice(0,80),color:COLOR_CHOICES.includes(c.color)?c.color:null,members:c.members.slice(0,300).filter(m=>m&&typeof m.name==='string'&&originalNames.includes(m.name)).map(m=>({name:m.name,roleId:typeof m.roleId==='string'?m.roleId:null}))}))})):[];}
 function cleanRecorded(value){return {manual:typeof value?.manual==='string'?value.manual.slice(0,20000):'',auto:typeof value?.auto==='string'?value.auto.slice(0,20000):''};}
 function resetSportData(){positions=Object.create(null);teamColors={manual:{},auto:{}};savedLineups=[];recordedLineup={manual:'',auto:''};}
@@ -2581,6 +2589,7 @@ function bindEnter(id, fn, keepFocus) {
 /* Android-Zurücktaste (Cordova) */
 document.addEventListener("deviceready", () => {
   trackReview(false);
+  if (IOS_FREEMIUM) nativeStore('cached', applyCachedEntitlement, () => {});
   requestStoreStatus();
   document.addEventListener('resume', () => { trackReview(false); requestStoreStatus(); });
   if (IOS_FREEMIUM) nativeStore('observe', result=>{storeEpoch++;if(!storeBusy)refreshEntitlement(result);}, () => {});
@@ -2718,15 +2727,26 @@ function nativeStore(action, success, failure, args = []) {
   if (!window.cordova || typeof window.cordova.exec !== 'function') { failure('unavailable'); return; }
   window.cordova.exec(success, failure, 'FairMixStore', action, args);
 }
+/* Nur der native, bereits verifizierte Zwischenstand – darf nichts sperren
+   und keine spätere echte Antwort überschreiben. */
+function applyCachedEntitlement(result) {
+  if (!IOS_FREEMIUM || storeResolved || storeBusy || !result || result.pro !== true) return;
+  refreshEntitlement({ pro: true, outcome: 'cached' });
+}
+function markStoreResolved() {
+  if (!IOS_FREEMIUM || storeResolved) return;
+  storeResolved = true; applyFeatureVisibility();
+}
 function refreshEntitlement(result) {
   if (!IOS_FREEMIUM || !result || typeof result.pro !== 'boolean') return;
+  if (result.outcome !== 'cached') storeResolved = true;
   const changed = iosPro !== result.pro;
   iosPro = result.pro;
   if (changed) {
     i18n.de.appTitle = i18n.en.appTitle = iosPro ? 'FairMix Pro' : 'FairMix';
     setLanguage(currentLang); renderAll();
     if (iosPro) closeLiteInfo();
-  }
+  } else applyFeatureVisibility();
   updateStoreUI();
 }
 function updateStoreUI() {
@@ -2744,7 +2764,7 @@ function updateStoreUI() {
 function requestStoreStatus() {
   if (!IOS_FREEMIUM || storeBusy) return;
   const epoch=++storeEpoch;
-  nativeStore('status', result=>{if(epoch===storeEpoch && !storeBusy)refreshEntitlement(result);}, () => {});
+  nativeStore('status', result=>{if(epoch===storeEpoch && !storeBusy)refreshEntitlement(result);}, markStoreResolved);
 }
 function loadStorePrice() {
   if (!IOS_FREEMIUM) return;
@@ -2865,11 +2885,11 @@ function applyFeatureVisibility() {
   if (kopf) kopf.textContent = t(imPuzzle ? 'titleJigsaw' : 'titleTeams');
   set("settingsExport",  canExport());
   set("settingsBackup",  canImport());
-  set("liteExportHint",  isBasic());
-  set("liteFeatureHint", isBasic());
-  set("liteUpsellRow",   isBasic());
+  set("liteExportHint",  basicHints());
+  set("liteFeatureHint", basicHints());
+  set("liteUpsellRow",   basicHints());
   set("aboutLiteP",      isBasic());
-  set("aboutLiteRow",    isBasic());
+  set("aboutLiteRow",    basicHints());
   set("saveLoadBox",     featureOn('classes'));
   set('aboutRestore', IOS_FREEMIUM);
   set('aboutLiteP', isBasic() && !IOS_FREEMIUM);
@@ -5603,8 +5623,8 @@ function colorPicker(mode,key){const sel=el('select',{className:'role-select spo
 function setTeamColor(mode,key,value){if(!sportPro()||!['auto','manual'].includes(mode)||(mode==='auto'&&(!teams[key]||jigsawActive()))||(mode==='manual'&&!Object.prototype.hasOwnProperty.call(groups,key))||(!COLOR_CHOICES.includes(value)&&value!==''))return;pushUndo();if(value)teamColors[mode][key]=value;else delete teamColors[mode][key];saveState();renderAll();}
 function lineupSignature(cards){return JSON.stringify(cards.map(c=>c.members.map(m=>m.name).sort()).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));}
 function recordUsedLineup(mode){if(!['manual','auto'].includes(mode)||!sportPro()||!featureOn('partners')||(mode==='auto'&&jigsawActive()))return;const cards=buildCards(mode);if(!cards.length)return notify(t('msgNoGroups'),true);const sig=lineupSignature(cards);if(recordedLineup[mode]===sig)return notify(t('usedAgain'));pushUndo();recordPairHistory(cards.map(c=>c.members.map(m=>m.name)));recordedLineup[mode]=sig;saveState();renderAll();showUndoToast(t('usedSaved'));}
-function storeLineup(mode,name,replace=false){if(!sportPro()||!['manual','auto'].includes(mode)||(mode==='auto'&&jigsawActive()))return false;name=String(name||'').trim().slice(0,40);const cards=buildCards(mode);if(!name||!cards.length)return false;const i=savedLineups.findIndex(x=>x.name===name);if(i>=0&&!replace)return false;if(i<0&&savedLineups.length>=10){notify(t('lineupLimit'),true);return false;}pushUndo();const item={name,mode,cards:cards.map(c=>({title:c.title,members:c.members.map(m=>({name:m.name,roleId:m.roleId||null})),color:teamColor(mode,c.key)}))};if(i>=0)savedLineups[i]=item;else savedLineups.push(item);saveState();renderAll();notify(t('lineupSaved'));return true;}
-async function askSaveLineup(mode){if(!sportPro())return;const v=await uiPrompt(t('lineupName'),'');if(v===null||!v.trim())return;const name=v.trim().slice(0,40);const exists=savedLineups.some(x=>x.name===name);if(exists&&!(await uiConfirm(t('lineupReplace'))))return;storeLineup(mode,name,exists);}
+function storeLineup(mode,name,replace=false){if(!sportPro()||!['manual','auto'].includes(mode)||(mode==='auto'&&jigsawActive()))return false;name=String(name||'').trim().slice(0,40);const cards=buildCards(mode);if(!name||!cards.length)return false;const i=savedLineups.findIndex(x=>x.mode===mode&&x.name===name);if(i>=0&&!replace)return false;if(i<0&&savedLineups.length>=10){notify(t('lineupLimit'),true);return false;}pushUndo();const item={name,mode,cards:cards.map(c=>({title:c.title,members:c.members.map(m=>({name:m.name,roleId:m.roleId||null})),color:teamColor(mode,c.key)}))};if(i>=0)savedLineups[i]=item;else savedLineups.push(item);saveState();renderAll();notify(t('lineupSaved'));return true;}
+async function askSaveLineup(mode){if(!sportPro())return;const v=await uiPrompt(t('lineupName'),'');if(v===null||!v.trim())return;const name=v.trim().slice(0,40);const exists=savedLineups.some(x=>x.mode===mode&&x.name===name);if(exists&&!(await uiConfirm(t('lineupReplace'))))return;storeLineup(mode,name,exists);}
 function restoreLineup(mode,name){if(!sportPro()||!['auto','manual'].includes(mode))return false;const item=savedLineups.find(x=>x.mode===mode&&x.name===name);if(!item)return false;const allowed=new Set(rosterNames()),seen=new Set();const cards=item.cards.filter(c=>c&&typeof c.title==='string'&&Array.isArray(c.members)).map(c=>({title:c.title.slice(0,80),color:COLOR_CHOICES.includes(c.color)?c.color:null,members:c.members.filter(m=>m&&allowed.has(m.name)&&!seen.has(m.name)&&seen.add(m.name)).map(m=>({name:m.name,roleId:typeof m.roleId==='string'?m.roleId:null}))}));if(!cards.length)return false;pushUndo();if(mode==='auto'){endJigsaw();teams=cards.map(c=>c.members);teamNames=cards.map(c=>c.title);teamColors.auto=Object.fromEntries(cards.flatMap((c,i)=>c.color?[[i,c.color]]:[]));}else{groups={};teamColors.manual={};cards.forEach((c,i)=>{let key=c.title||t('groupWord')+' '+(i+1);while(Object.prototype.hasOwnProperty.call(groups,key)||['__proto__','constructor','prototype'].includes(key))key+=' '+(i+1);groups[key]=c.members;if(c.color)teamColors.manual[key]=c.color;});presentNames=availableNames();}drawnGroups[mode]=[];recordedLineup[mode]='';saveState();renderAll();showUndoToast(t('lineupLoaded'));return true;}
 function deleteLineup(mode,name){if(!sportPro()||!savedLineups.some(x=>x.mode===mode&&x.name===name))return;pushUndo();savedLineups=savedLineups.filter(x=>x.mode!==mode||x.name!==name);saveState();renderAll();notify(t('lineupDeleted'));}
 function renderSportTools(){for(const mode of ['manual','auto']){const node=document.getElementById('sportTools'+(mode==='manual'?'Manual':'Auto'));if(!node)continue;node.innerHTML='';node.hidden=!isSport()||(mode==='auto'&&jigsawActive());if(node.hidden)continue;if(isBasic()){node.appendChild(el('button',{className:'btn blue',text:t('sportProDiscover'),onClick:openLiteInfo}));continue;}const row=el('div',{className:'btn-row'});if(buildCards(mode).length){row.appendChild(el('button',{className:'btn blue',text:t('lineupSave'),onClick:()=>askSaveLineup(mode)}));if(featureOn('partners'))row.appendChild(el('button',{className:'btn blue',text:t('usedLineup'),onClick:()=>recordUsedLineup(mode)}));}if(mode==='auto'&&teams.length)row.appendChild(el('button',{className:'btn blue',text:t('lateAssign'),onClick:assignLatePlayers}));node.appendChild(row);const list=savedLineups.filter(x=>x.mode===mode);if(list.length){const sel=el('select');sel.setAttribute('aria-label',t('lineupLoad'));list.forEach(x=>{const o=el('option',{text:x.name});o.value=x.name;sel.appendChild(o);});const r=el('div',{className:'btn-row'});r.appendChild(sel);r.appendChild(el('button',{className:'btn blue',text:t('lineupLoad'),onClick:()=>uiConfirm(t('lineupLoad')+'?').then(ok=>{if(ok)restoreLineup(mode,sel.value||list[0].name);})}));r.appendChild(el('button',{className:'btn blue',text:t('lineupDelete'),onClick:()=>uiConfirm(t('lineupDeleteConfirm')).then(ok=>{if(ok)deleteLineup(mode,sel.value||list[0].name);})}));node.appendChild(r);}}}
@@ -6292,7 +6312,10 @@ function renderTeams() {
          Marke wuesste niemand, in welche Expertengruppe er gehoert.
          In der Expertenansicht steht das Thema schon in der Ueberschrift. */
       if (jigsawActive() && jigsaw.view === 'home' && Number.isInteger(m.topic)) {
-        row.appendChild(el("span", { className: "topic-tag", text: jigsaw.topics[m.topic] }));
+        /* Unter den Namen, nicht daneben: Seit 2.0 stehen rechts drei
+           Sortierknoepfe. Neben Thema und Knoepfen blieben dem Namen auf
+           dem Telefon 0 px – er brach Buchstabe fuer Buchstabe um. */
+        nameSpan.appendChild(el("span", { className: "topic-tag member-position", text: jigsaw.topics[m.topic] }));
       }
 
       const role = (featureOn('roles') && m.roleId) ? getRoleById(m.roleId) : null;
