@@ -1,8 +1,8 @@
-name: Store-Bilder (iOS und Play Lite)
+name: Store-Bilder (App Store und Google Play)
 
 # Nur von Hand: die Bilder aendern sich selten, und jeder Lauf laedt einen
 # vollstaendigen Chromium herunter. Starten unter Actions ueber den Knopf
-# "Run workflow".
+# "Run workflow". Laeuft auf Linux (guenstigste Minuten im privaten Repo).
 on:
   workflow_dispatch:
 
@@ -11,29 +11,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # v5/v6 wie in android.yml und ios.yml: die v4-Fassungen laufen auf
+      # Node 20, das GitHub am 16.09.2026 von den Runnern entfernt hat.
       - name: Quellen holen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node einrichten
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
-
-      # Erzeugt lite/ mit umgelegtem Schalter, eigener Kennung und den
-      # Lite-Symbolen. Die Bilder entstehen anschliessend in diesem Ordner,
-      # damit "FairMix Lite" im Kopf steht und keine gesperrte Funktion
-      # sichtbar ist.
-      - name: Lite-Fassung erzeugen
-        run: |
-          set -e
-          python3 -m pip install --quiet --break-system-packages Pillow || pip install --quiet Pillow
-          chmod +x build-lite.sh
-          ./build-lite.sh
-
-      # store-bilder.js liegt nicht im Lite-Ordner, weil build-lite.sh nur
-      # die App und die Pruefkette kopiert. Es wird deshalb dazugelegt.
-      - name: Skript in den Lite-Ordner legen
-        run: cp store-bilder.js lite/
 
       - name: Playwright einrichten
         run: |
@@ -41,26 +27,18 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: iOS-Bilder erzeugen (Pro und Sport)
+      # Apple: iPhone 6,9" und iPad 13", je Deutsch und Englisch.
+      - name: Bilder für den App Store
         run: node store-bilder.js
 
-      - name: iOS-Bilder hochladen
-        uses: actions/upload-artifact@v4
-        with:
-          name: FairMix-ios-store-bilder
-          path: store-bilder/
-          if-no-files-found: error
-
-      - name: Bilder erzeugen
-        working-directory: lite
+      # Google Play (FairMix Pro): Telefon, 7"- und 10"-Tablet, je de/en.
+      - name: Bilder für Google Play
         run: node store-bilder.js --play
 
-      # Ergebnis: store-bilder/play-play-phone-de/ und .../-en/ mit je sechs
-      # Bildern zu 1080 x 1920. Das Skript bricht selbst ab, wenn ein Motiv
-      # nicht aufgebaut wurde oder ein Mass nicht stimmt.
       - name: Bilder hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: FairMix-lite-store-bilder
-          path: lite/store-bilder/
+          name: FairMix-store-bilder
+          path: store-bilder/
           if-no-files-found: error
+          retention-days: 7

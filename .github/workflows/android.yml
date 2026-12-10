@@ -1,39 +1,23 @@
 name: Build FairMix (Android)
 
+# Nur von Hand (Actions -> Build FairMix (Android) -> Run workflow). Ein
+# Build wird nur gebraucht, wenn ein Update in die Play Console geht.
+#
+# Gebaut wird nur Pro (de.fairmix.app). Lite ist nicht veroeffentlicht und
+# deshalb aus dem Workflow genommen. build-lite.sh, die Lite-Secrets
+# (ANDROID_LITE_...) und der Lite-Lauf des Smoketests bleiben bestehen –
+# soll Lite spaeter doch erscheinen, kommt der Matrix-Zweig aus der
+# Git-Historie zurueck (Stand 2.1.0, Build 20100).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
-    # Beide Play-Store-Eintraege entstehen aus demselben Commit. Der
-    # Lite-Zweig legt vorher build-lite.sh ueber den Quellbaum – geaendert
-    # werden dabei nur Schalter, Kennung, Name und Icons.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # secret_praefix waehlt die Signaturschluessel aus. Pro und Lite
-          # haben getrennte Keystores, weil Play Signatur und Kennung fest
-          # verknuepft: ein kompromittierter Schluessel betraefe sonst beide.
-          - edition: pro
-            secret_praefix: ANDROID
-            app_id: de.fairmix.app
-            app_name: FairMix
-            quelle: '.'
-          - edition: lite
-            secret_praefix: ANDROID_LITE
-            app_id: de.fairmix.lite
-            app_name: FairMix Lite
-            quelle: 'lite'
-
     env:
-      APP_ID: ${{ matrix.app_id }}
-      APP_NAME: ${{ matrix.app_name }}
-      QUELLE: ${{ matrix.quelle }}
+      APP_ID: de.fairmix.app
+      APP_NAME: FairMix
       # Festgepinnt, damit derselbe Commit in einem Jahr dasselbe Ergebnis
       # liefert. Zum Anheben nur diese Zeilen ändern und den Lauf beobachten –
       # nicht mittendrin auf "latest" zurückstellen.
@@ -75,14 +59,6 @@ jobs:
           node smoketest.js
           node stresstest.js > /dev/null
 
-      - name: Lite-Fassung erzeugen
-        if: matrix.edition == 'lite'
-        run: |
-          set -e
-          python3 -m pip install --quiet --break-system-packages Pillow || pip install --quiet Pillow
-          chmod +x build-lite.sh
-          ./build-lite.sh
-
       - name: Java einrichten
         uses: actions/setup-java@v5
         with:
@@ -119,16 +95,16 @@ jobs:
         run: |
           set -e
           cordova create build "$APP_ID" "$APP_NAME"
-          cp "$QUELLE/config.xml" build/config.xml
+          cp config.xml build/config.xml
           mkdir -p build/res/android
-          cp "$QUELLE"/res/android/* build/res/android/
+          cp res/android/* build/res/android/
 
           # Nur die tatsächlichen App-Dateien in www kopieren
           rm -rf build/www/*
-          cp "$QUELLE"/index.html "$QUELLE"/manifest.json "$QUELLE"/sw.js \
-             "$QUELLE"/datenschutz.html "$QUELLE"/impressum.html \
-             "$QUELLE"/datenschutz-en.html "$QUELLE"/impressum-en.html build/www/
-          cp "$QUELLE"/icon.png "$QUELLE"/icon-192.png "$QUELLE"/icon-maskable-512.png build/www/
+          cp index.html manifest.json sw.js \
+             datenschutz.html impressum.html \
+             datenschutz-en.html impressum-en.html build/www/
+          cp icon.png icon-192.png icon-maskable-512.png build/www/
 
           # Kontrolle: was hier steht, landet im Store und ist danach
           # unveränderlich.
@@ -163,34 +139,18 @@ jobs:
             exit 1
           fi
 
-      - name: Debug-APK bauen (nur ohne hinterlegten Keystore sinnvoll)
-        working-directory: build
-        run: cordova build android --debug -- --packageType=apk
-
-      - name: Debug-APK hochladen
-        uses: actions/upload-artifact@v6
-        with:
-          name: FairMix-${{ matrix.edition }}-debug-apk
-          path: build/platforms/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
       # ---- Signierter Release-Build für den Play Store ----
-      # Erwartet je Edition vier Repository-Secrets:
-      #   Pro:  ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
-      #         ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-      #   Lite: dieselben Namen mit ANDROID_LITE_ davor
-      # Die Auswahl laeuft ueber matrix.secret_praefix. Bewusst kein
-      # Ausweichen auf die Pro-Secrets: fehlt ein Lite-Secret, bleibt der
-      # Release-Build aus, statt Lite mit dem Pro-Schluessel zu signieren –
-      # das waere in der Play Console nicht mehr rueckgaengig zu machen.
+      # Erwartet vier Repository-Secrets:
+      #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+      #   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
       - name: Keystore entschlüsseln
         id: keystore
         env:
-          KEYSTORE_B64: ${{ secrets[format('{0}_KEYSTORE_BASE64', matrix.secret_praefix)] }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             echo "vorhanden=false" >> "$GITHUB_OUTPUT"
-            echo "Kein Keystore unter ${{ matrix.secret_praefix }}_KEYSTORE_BASE64 – Release-Build wird übersprungen."
+            echo "Kein Keystore unter ANDROID_KEYSTORE_BASE64 – Release-Build wird übersprungen."
             exit 0
           fi
 
@@ -208,13 +168,30 @@ jobs:
           echo "Keystore dekodiert: $(wc -c < "$RUNNER_TEMP/fairmix.keystore") Bytes"
           echo "vorhanden=true" >> "$GITHUB_OUTPUT"
 
+      # Nur ohne Keystore: dann ist das Debug-APK der einzige Nachweis, dass
+      # der Build durchlaeuft. Mit Keystore entstehen signiertes APK und AAB;
+      # ein Debug-APK daneben wuerde nur Artefaktspeicher belegen.
+      - name: Debug-APK bauen (nur ohne Keystore)
+        if: steps.keystore.outputs.vorhanden != 'true'
+        working-directory: build
+        run: cordova build android --debug -- --packageType=apk
+
+      - name: Debug-APK hochladen
+        if: steps.keystore.outputs.vorhanden != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: FairMix-pro-debug-apk
+          path: build/platforms/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Signiert bauen (APK zum Testen und AAB für den Store)
         if: steps.keystore.outputs.vorhanden == 'true'
         working-directory: build
         env:
-          STORE_PW: ${{ secrets[format('{0}_KEYSTORE_PASSWORD', matrix.secret_praefix)] }}
-          KEY_ALIAS: ${{ secrets[format('{0}_KEY_ALIAS', matrix.secret_praefix)] }}
-          KEY_PW: ${{ secrets[format('{0}_KEY_PASSWORD', matrix.secret_praefix)] }}
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
           # Ein fehlendes Passwort oder ein fehlender Alias erzeugt sonst eine
@@ -222,7 +199,7 @@ jobs:
           for name in STORE_PW KEY_ALIAS KEY_PW; do
             eval "wert=\$$name"
             if [ -z "$wert" ]; then
-              echo "::error::Secret ${{ matrix.secret_praefix }}_… für $name fehlt oder ist leer."
+              echo "::error::Secret ANDROID_… für $name fehlt oder ist leer."
               exit 1
             fi
           done
@@ -258,8 +235,8 @@ jobs:
         if: steps.keystore.outputs.vorhanden == 'true'
         working-directory: build
         env:
-          STORE_PW: ${{ secrets[format('{0}_KEYSTORE_PASSWORD', matrix.secret_praefix)] }}
-          KEY_ALIAS: ${{ secrets[format('{0}_KEY_ALIAS', matrix.secret_praefix)] }}
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -e
           APKSIGNER="$ANDROID_HOME/build-tools/${TARGET_SDK}.0.0/apksigner"
@@ -299,20 +276,25 @@ jobs:
             echo "::error::Das APK wurde nicht mit dem erwarteten Schlüssel signiert."
             exit 1
           fi
-          echo "Signatur bestätigt: ${{ matrix.edition }} trägt den Schlüssel aus ${{ matrix.secret_praefix }}_KEYSTORE_BASE64."
+          echo "Signatur bestätigt: pro trägt den Schlüssel aus ANDROID_KEYSTORE_BASE64."
 
       - name: Signiertes APK hochladen
         if: steps.keystore.outputs.vorhanden == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: FairMix-${{ matrix.edition }}-release-apk
+          name: FairMix-pro-release-apk
           path: build/platforms/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          # Kurz aufbewahren: Der Artefaktspeicher privater Repos ist im
+          # Freikontingent 500 MB gross. Das AAB nach dem Hochladen in die
+          # Play Console nicht mehr gebraucht.
+          retention-days: 3
 
       - name: AAB hochladen
         if: steps.keystore.outputs.vorhanden == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: FairMix-${{ matrix.edition }}-release-aab
+          name: FairMix-pro-release-aab
           path: build/platforms/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          retention-days: 7

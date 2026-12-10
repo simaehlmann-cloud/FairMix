@@ -8,10 +8,18 @@ name: Build FairMix (iOS)
 # Eine iOS-App mit dynamischer Basis-/Pro-Freischaltung über StoreKit.
 # Android-Kaufversion und bestehender Android-Lite-Eintrag bleiben getrennt.
 
+# Nur von Hand (Actions -> Build FairMix (iOS) -> Run workflow). Ein Build
+# wird nur gebraucht, wenn ein Update zu App Store Connect geht. Im privaten
+# Repo zaehlt jede macOS-Minute zehnfach gegen das Freikontingent
+# (12 $/Monat, etwa 190 macOS-Minuten); bei Ausgabenlimit 0 $ stoppen die
+# Laeufe danach einfach.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      hochladen:
+        description: 'Nach App Store Connect hochladen (verbraucht die Buildnummer)'
+        type: boolean
+        default: true
 
 jobs:
   # Die Pruefkette laeuft auf Linux. macOS-Laeufer werden je Minute zehnfach
@@ -42,6 +50,10 @@ jobs:
     runs-on: xcode-27
 
     env:
+      # 'true', sobald ein Distributionszertifikat hinterlegt ist. Dann ist
+      # der unsignierte Probebuild ueberfluessig: der signierte Build beweist
+      # dasselbe und kostet die macOS-Minuten nur einmal.
+      HAT_ZERTIFIKAT: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 != '' }}
       APP_ID: de.fairmix.app
       APP_NAME: FairMix
       CORDOVA_CLI: '13.0.0'
@@ -179,9 +191,10 @@ jobs:
 
           exit $FEHLER
 
-      # Ohne Zertifikat laeuft trotzdem ein Build – er beweist, dass der
-      # Quelltext uebersetzt. Nur hochladen laesst er sich nicht.
-      - name: Unsigniert bauen (Kompilierbarkeit nachweisen)
+      # Nur ohne Zertifikat: ein Build, der beweist, dass der Quelltext
+      # uebersetzt. Hochladen laesst er sich nicht.
+      - name: Unsigniert bauen (nur ohne Zertifikat)
+        if: env.HAT_ZERTIFIKAT != 'true'
         working-directory: build
         run: cordova build ios --debug --emulator
 
@@ -281,6 +294,9 @@ jobs:
           name: FairMix-pro-ios-ipa
           path: build/platforms/ios/build/**/*.ipa
           if-no-files-found: error
+          # Die IPA geht ohnehin direkt zu Apple. Kurz aufbewahren: der
+          # Artefaktspeicher privater Repos ist im Freikontingent 500 MB gross.
+          retention-days: 3
 
       # ---- Upload nach App Store Connect ----
       # Braucht drei weitere Secrets aus App Store Connect -> Benutzer und
@@ -292,11 +308,10 @@ jobs:
       # Die .p8 laesst sich genau einmal herunterladen. Geht sie verloren,
       # muss ein neuer Schluessel angelegt werden.
       #
-      # Bewusst nur bei manuellem Start: Ein Upload je Push wuerde die
-      # Build-Nummern verbrennen, und jede hochgeladene Nummer ist dauerhaft
-      # belegt – auch wenn der Build nie eingereicht wird.
+      # Abschaltbar ueber den Haken beim Start: Jede hochgeladene Nummer ist
+      # dauerhaft belegt – auch wenn der Build nie eingereicht wird.
       - name: In App Store Connect hochladen
-        if: steps.signieren.outputs.vorhanden == 'true' && github.event_name == 'workflow_dispatch'
+        if: steps.signieren.outputs.vorhanden == 'true' && inputs.hochladen
         working-directory: build
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
